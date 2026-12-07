@@ -24,7 +24,7 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 - O painel mensal exibe simultaneamente:
   - **Realizado**: soma apenas dos itens `paid`.
   - **Projetado**: soma de `paid` + `pending` (incluindo contas fixas e parcelas do mês).
-- **Recorrências** (`monthly` / `yearly`) geram lançamentos previstos nos meses ativos sem precisar recadastrar todo mês.
+- **Recorrências** (`monthly` / `yearly`) materializam automaticamente lançamentos previstos ao criar a regra e ao navegar para meses seguintes, respeitando remoções pontuais via `recurring_skips` sem precisar recadastrar todo mês.
 
 ### 2.3 Cartões de Crédito & Parcelas
 - Suporte a **múltiplos cartões**, cada um com `closingDay` (dia de fechamento) e `dueDay` (dia de vencimento).

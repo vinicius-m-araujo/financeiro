@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import type { RecurrenceFrequency, Transaction, TransactionType } from './types';
+import type { RecurrenceFrequency, Transaction, TransactionStatus, TransactionType } from './types';
 
 export interface RecurringRule {
   id: number;
@@ -28,6 +28,7 @@ export interface SaveRecurrencePayload {
   creditCardId?: number | null;
   startMonth: string;
   endMonth?: string | null;
+  initialStatus?: TransactionStatus;
 }
 
 export async function fetchRecurrences(): Promise<RecurringRule[]> {

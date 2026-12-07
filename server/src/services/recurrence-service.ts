@@ -6,12 +6,14 @@ import type {
   RecurrenceFrequency,
   RecurringRuleRecord,
   TransactionRecord,
+  TransactionStatus,
   TransactionType,
 } from '../domain/types.js';
 import type { AccountReader } from '../repositories/ports/account-repository.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type {
+  MonthRecurrenceEnsurer,
   RecurrenceRepository,
   UpdateRecurrenceInput,
 } from '../repositories/ports/recurrence-repository.js';
@@ -28,9 +30,10 @@ export interface SaveRecurrenceRuleInput {
   creditCardId?: number | null;
   startMonth: string;
   endMonth?: string | null;
+  initialStatus?: TransactionStatus;
 }
 
-export class RecurrenceService {
+export class RecurrenceService implements MonthRecurrenceEnsurer {
   constructor(
     private readonly repo: RecurrenceRepository,
     private readonly transactionRepo: TransactionRepository,
@@ -73,7 +76,7 @@ export class RecurrenceService {
       throw new NotFoundError('Cartão informado não encontrado.');
     }
 
-    return this.repo.create({
+    const created = this.repo.create({
       description,
       type: input.type,
       amountCents: input.amountCents,
@@ -85,6 +88,11 @@ export class RecurrenceService {
       startMonth,
       endMonth,
     });
+
+    // Materializa imediatamente o mês inicial para aparecer sem passo manual extra
+    this.materializeSingleRuleForMonth(created, startMonth, input.initialStatus ?? 'pending');
+
+    return created;
   }
 
   update(id: number, input: UpdateRecurrenceInput): RecurringRuleRecord {
@@ -117,39 +125,63 @@ export class RecurrenceService {
   }
 
   delete(id: number): void {
-    const deleted = this.repo.delete(id);
-    if (!deleted) {
+    const existing = this.repo.findById(id);
+    if (!existing) {
       throw new NotFoundError('Regra recorrente não encontrada.');
     }
+    // Remove lançamentos futuros ainda pendentes ligados à regra; mantém histórico já pago
+    this.transactionRepo.deletePendingByRecurringRule(id);
+    this.repo.delete(id);
+  }
+
+  ensureMonthMaterialized(month: string): void {
+    this.materializeForMonth(month);
   }
 
   materializeForMonth(month: string): { created: TransactionRecord[] } {
     assertMonthKey(month, 'month');
     const rules = this.repo.list();
+    const skippedRuleIds = new Set(this.repo.listSkippedRuleIdsForMonth(month));
     const toCreate = [];
 
     for (const rule of rules) {
       if (!doesRuleApplyToMonth(rule, month)) continue;
+      if (skippedRuleIds.has(rule.id)) continue;
       const alreadyExists = this.transactionRepo.findByRecurringRuleAndMonth(rule.id, month);
       if (alreadyExists) continue;
 
-      toCreate.push({
-        description: rule.description,
-        type: rule.type,
-        amountCents: rule.amountCents,
-        transactionDate: buildDateInMonth(month, rule.dayOfMonth),
-        competenceMonth: month,
-        status: 'pending' as const,
-        categoryId: rule.categoryId,
-        accountId: rule.accountId,
-        creditCardId: rule.creditCardId,
-        recurringRuleId: rule.id,
-        source: 'recurring' as const,
-        notes: 'Gerado automaticamente por recorrência',
-      });
+      toCreate.push(this.buildDraft(rule, month, 'pending'));
     }
 
     const created = this.transactionRepo.createMany(toCreate);
     return { created };
+  }
+
+  private materializeSingleRuleForMonth(
+    rule: RecurringRuleRecord,
+    month: string,
+    status: TransactionStatus,
+  ): void {
+    if (!doesRuleApplyToMonth(rule, month)) return;
+    const alreadyExists = this.transactionRepo.findByRecurringRuleAndMonth(rule.id, month);
+    if (alreadyExists) return;
+    this.transactionRepo.create(this.buildDraft(rule, month, status));
+  }
+
+  private buildDraft(rule: RecurringRuleRecord, month: string, status: TransactionStatus) {
+    return {
+      description: rule.description,
+      type: rule.type,
+      amountCents: rule.amountCents,
+      transactionDate: buildDateInMonth(month, rule.dayOfMonth),
+      competenceMonth: month,
+      status,
+      categoryId: rule.categoryId,
+      accountId: rule.accountId,
+      creditCardId: rule.creditCardId,
+      recurringRuleId: rule.id,
+      source: 'recurring' as const,
+      notes: 'Recorrência automática',
+    };
   }
 }

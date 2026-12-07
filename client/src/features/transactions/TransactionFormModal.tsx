@@ -1,9 +1,12 @@
+import { Repeat } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import type { SaveRecurrencePayload } from '../../api/recurrences';
 import type { SaveTransactionPayload } from '../../api/transactions';
 import type {
   Account,
   Category,
   CreditCard,
+  RecurrenceFrequency,
   Transaction,
   TransactionStatus,
   TransactionType,
@@ -15,24 +18,28 @@ interface TransactionFormModalProps {
   open: boolean;
   defaultMonth: string;
   presetType?: TransactionType;
+  presetRecurring?: boolean;
   editing: Transaction | null;
   categories: Category[];
   accounts: Account[];
   cards: CreditCard[];
   onClose: () => void;
   onSubmit: (payload: SaveTransactionPayload, editingId?: number) => Promise<void>;
+  onSubmitRecurring: (payload: SaveRecurrencePayload) => Promise<void>;
 }
 
 export function TransactionFormModal({
   open,
   defaultMonth,
   presetType = 'expense',
+  presetRecurring = false,
   editing,
   categories,
   accounts,
   cards,
   onClose,
   onSubmit,
+  onSubmitRecurring,
 }: TransactionFormModalProps) {
   const [description, setDescription] = useState('');
   const [type, setType] = useState<TransactionType>(presetType);
@@ -44,6 +51,9 @@ export function TransactionFormModal({
   const [accountId, setAccountId] = useState<string>('');
   const [creditCardId, setCreditCardId] = useState<string>('');
   const [notes, setNotes] = useState('');
+  const [isRecurring, setIsRecurring] = useState(presetRecurring);
+  const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
+  const [endMonth, setEndMonth] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -61,6 +71,9 @@ export function TransactionFormModal({
       setAccountId(editing.accountId ? String(editing.accountId) : '');
       setCreditCardId(editing.creditCardId ? String(editing.creditCardId) : '');
       setNotes(editing.notes ?? '');
+      setIsRecurring(false);
+      setFrequency('monthly');
+      setEndMonth('');
     } else {
       setDescription('');
       setType(presetType);
@@ -68,13 +81,16 @@ export function TransactionFormModal({
       const today = todayDateKey();
       setTransactionDate(today.startsWith(defaultMonth) ? today : `${defaultMonth}-01`);
       setCompetenceMonth(defaultMonth);
-      setStatus('paid');
+      setStatus(presetRecurring ? 'pending' : 'paid');
       setCategoryId('');
       setAccountId('');
       setCreditCardId('');
       setNotes('');
+      setIsRecurring(presetRecurring);
+      setFrequency('monthly');
+      setEndMonth('');
     }
-  }, [open, editing, defaultMonth, presetType]);
+  }, [open, editing, defaultMonth, presetType, presetRecurring]);
 
   const filteredCategories = categories.filter((cat) => cat.type === 'both' || cat.type === type);
 
@@ -90,21 +106,38 @@ export function TransactionFormModal({
 
     setSubmitting(true);
     try {
-      await onSubmit(
-        {
+      if (!editing && isRecurring) {
+        const day = Number(transactionDate.slice(8, 10)) || 1;
+        await onSubmitRecurring({
           description: description.trim(),
           type,
           amountCents,
-          transactionDate,
-          competenceMonth,
-          status,
+          frequency,
+          dayOfMonth: day,
           categoryId: categoryId ? Number(categoryId) : null,
           accountId: accountId ? Number(accountId) : null,
           creditCardId: creditCardId ? Number(creditCardId) : null,
-          notes: notes.trim() || null,
-        },
-        editing?.id,
-      );
+          startMonth: competenceMonth,
+          endMonth: endMonth.trim() || null,
+          initialStatus: status,
+        });
+      } else {
+        await onSubmit(
+          {
+            description: description.trim(),
+            type,
+            amountCents,
+            transactionDate,
+            competenceMonth,
+            status,
+            categoryId: categoryId ? Number(categoryId) : null,
+            accountId: accountId ? Number(accountId) : null,
+            creditCardId: creditCardId ? Number(creditCardId) : null,
+            notes: notes.trim() || null,
+          },
+          editing?.id,
+        );
+      }
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar lançamento.');
@@ -114,7 +147,17 @@ export function TransactionFormModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={editing ? 'Editar lançamento' : 'Novo lançamento'}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={
+        editing
+          ? 'Editar lançamento'
+          : isRecurring
+            ? 'Novo gasto / entrada recorrente'
+            : 'Novo lançamento'
+      }
+    >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && (
           <div
@@ -166,7 +209,7 @@ export function TransactionFormModal({
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Ex: Supermercado, Salário..."
+            placeholder={isRecurring ? 'Ex: Aluguel, Internet, Salário...' : 'Ex: Supermercado, Salário...'}
             className="m-input"
           />
         </div>
@@ -189,7 +232,7 @@ export function TransactionFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Status
+              {isRecurring ? 'Status neste mês' : 'Status'}
             </label>
             <select
               value={status}
@@ -205,7 +248,7 @@ export function TransactionFormModal({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Data
+              {isRecurring ? 'Data / Dia de vencimento' : 'Data'}
             </label>
             <input
               type="date"
@@ -218,7 +261,7 @@ export function TransactionFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Competência (fatura/mês)
+              {isRecurring ? 'Mês inicial' : 'Competência (fatura/mês)'}
             </label>
             <input
               type="month"
@@ -288,25 +331,93 @@ export function TransactionFormModal({
           </div>
         )}
 
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-            Observações (opcional)
-          </label>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Detalhes livres..."
-            className="m-input"
-          />
-        </div>
+        {!editing && (
+          <div
+            className="rounded-2xl border p-3.5"
+            style={{
+              borderColor: isRecurring ? 'var(--m-primary)' : 'var(--m-border)',
+              backgroundColor: isRecurring
+                ? 'var(--m-primary-container)'
+                : 'var(--m-surface-card-hover)',
+            }}
+          >
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-xs font-semibold">
+                <Repeat className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+                Repetir automaticamente (gasto/entrada recorrente)
+              </span>
+              <input
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="h-4 w-4 accent-[var(--m-primary)]"
+              />
+            </label>
+
+            {isRecurring && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
+                      Frequência
+                    </label>
+                    <select
+                      value={frequency}
+                      onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
+                      className="m-input"
+                    >
+                      <option value="monthly">Mensal (todo mês)</option>
+                      <option value="yearly">Anual</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
+                      Mês final (opcional)
+                    </label>
+                    <input
+                      type="month"
+                      value={endMonth}
+                      onChange={(e) => setEndMonth(e.target.value)}
+                      className="m-input"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-[var(--m-text-secondary)]">
+                  Será lançado em <strong>{competenceMonth}</strong> e aparecerá automaticamente ao
+                  avançar para os próximos meses.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isRecurring && (
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Observações (opcional)
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Detalhes livres..."
+              className="m-input"
+            />
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="m-btn-secondary">
             Cancelar
           </button>
           <button type="submit" disabled={submitting} className="m-btn-primary">
-            {submitting ? 'Salvando...' : editing ? 'Salvar alterações' : 'Adicionar'}
+            {submitting
+              ? 'Salvando...'
+              : editing
+                ? 'Salvar alterações'
+                : isRecurring
+                  ? 'Salvar recorrência'
+                  : 'Adicionar'}
           </button>
         </div>
       </form>

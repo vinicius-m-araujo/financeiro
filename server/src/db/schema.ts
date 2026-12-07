@@ -59,6 +59,15 @@ export const recurringRules = sqliteTable('recurring_rules', {
   createdAt: text('created_at').notNull().$defaultFn(timestampNow),
 });
 
+export const recurringSkips = sqliteTable('recurring_skips', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  recurringRuleId: integer('recurring_rule_id')
+    .notNull()
+    .references(() => recurringRules.id, { onDelete: 'cascade' }),
+  competenceMonth: text('competence_month').notNull(),
+  createdAt: text('created_at').notNull().$defaultFn(timestampNow),
+});
+
 export const transactions = sqliteTable('transactions', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   description: text('description').notNull(),

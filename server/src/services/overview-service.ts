@@ -3,8 +3,9 @@ import { assertMonthKey } from '../domain/dates.js';
 import { calculateMonthlySummary } from '../domain/overview.js';
 import type { MonthlySummary } from '../domain/types.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
-import type { TransactionReader } from '../repositories/ports/transaction-repository.js';
 import type { OverviewMetricsReader } from '../repositories/ports/overview-metrics-reader.js';
+import type { MonthRecurrenceEnsurer } from '../repositories/ports/recurrence-repository.js';
+import type { TransactionReader } from '../repositories/ports/transaction-repository.js';
 
 export interface OverviewResult {
   month: string;
@@ -23,10 +24,12 @@ export class OverviewService {
     private readonly categoryReader: CategoryReader,
     private readonly metricsReader: OverviewMetricsReader,
     private readonly clock: Clock,
+    private readonly monthEnsurer?: MonthRecurrenceEnsurer,
   ) {}
 
   getMonthlyOverview(monthParam?: string): OverviewResult {
     const month = monthParam ? assertMonthKey(monthParam, 'month') : this.clock.currentMonthKey();
+    this.monthEnsurer?.ensureMonthMaterialized(month);
     const items = this.transactionReader.listByFilter({ month });
 
     return {

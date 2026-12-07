@@ -105,6 +105,17 @@ class InMemoryTransactionRepo implements TransactionRepository {
     return changed;
   }
 
+  deletePendingByRecurringRule(recurringRuleId: number): number {
+    let removed = 0;
+    for (let i = this.items.length - 1; i >= 0; i -= 1) {
+      if (this.items[i].recurringRuleId === recurringRuleId && this.items[i].status === 'pending') {
+        this.items.splice(i, 1);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
   delete(id: number): boolean {
     const idx = this.items.findIndex((item) => item.id === id);
     if (idx === -1) return false;

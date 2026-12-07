@@ -164,6 +164,19 @@ export class SqliteTransactionRepository implements TransactionRepository {
     return result.changes;
   }
 
+  deletePendingByRecurringRule(recurringRuleId: number): number {
+    const result = this.db
+      .delete(transactions)
+      .where(
+        and(
+          eq(transactions.recurringRuleId, recurringRuleId),
+          eq(transactions.status, 'pending'),
+        ),
+      )
+      .run();
+    return result.changes;
+  }
+
   delete(id: number): boolean {
     const result = this.db.delete(transactions).where(eq(transactions.id, id)).run();
     return result.changes > 0;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createRecurrence, type SaveRecurrencePayload } from './api/recurrences';
 import {
   createTransaction,
   deleteTransaction,
@@ -32,6 +33,7 @@ export default function App() {
   });
   const [modalOpen, setModalOpen] = useState(false);
   const [presetType, setPresetType] = useState<TransactionType>('expense');
+  const [presetRecurring, setPresetRecurring] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const {
@@ -58,9 +60,10 @@ export default function App() {
     localStorage.setItem('financeiro:privacy', String(isPrivate));
   }, [isPrivate]);
 
-  function openNewTransaction(type: TransactionType = 'expense') {
+  function openNewTransaction(type: TransactionType = 'expense', recurring = false) {
     setEditingTx(null);
     setPresetType(type);
+    setPresetRecurring(recurring);
     setModalOpen(true);
   }
 
@@ -70,6 +73,11 @@ export default function App() {
     } else {
       await createTransaction(payload);
     }
+    await reload();
+  }
+
+  async function handleSaveRecurring(payload: SaveRecurrencePayload) {
+    await createRecurrence(payload);
     await reload();
   }
 
@@ -124,9 +132,11 @@ export default function App() {
             categories={categories}
             accounts={accounts}
             cards={cards}
-            onNew={() => openNewTransaction('expense')}
+            onNew={() => openNewTransaction('expense', false)}
+            onNewRecurring={() => openNewTransaction('expense', true)}
             onEdit={(tx) => {
               setEditingTx(tx);
+              setPresetRecurring(false);
               setModalOpen(true);
             }}
             onToggleStatus={handleToggleStatus}
@@ -180,12 +190,14 @@ export default function App() {
         open={modalOpen}
         defaultMonth={month}
         presetType={presetType}
+        presetRecurring={presetRecurring}
         editing={editingTx}
         categories={categories}
         accounts={accounts}
         cards={cards}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveTransaction}
+        onSubmitRecurring={handleSaveRecurring}
       />
 
       <ErrorToast message={error} onRetry={() => void reload()} />

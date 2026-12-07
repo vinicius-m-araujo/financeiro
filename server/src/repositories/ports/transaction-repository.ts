@@ -57,6 +57,7 @@ export interface TransactionWriter {
   update(id: number, input: UpdateTransactionInput): TransactionRecord | null;
   updateStatus(id: number, status: TransactionStatus): TransactionRecord | null;
   markCardInvoicePaid(creditCardId: number, competenceMonth: string): number;
+  deletePendingByRecurringRule(recurringRuleId: number): number;
   delete(id: number): boolean;
 }
 

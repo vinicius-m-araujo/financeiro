@@ -36,8 +36,17 @@ export interface RecurrenceReader {
   findById(id: number): RecurringRuleRecord | null;
 }
 
-export interface RecurrenceRepository extends RecurrenceReader {
+export interface MonthRecurrenceEnsurer {
+  ensureMonthMaterialized(month: string): void;
+}
+
+export interface RecurrenceSkipRecorder {
+  markSkipped(ruleId: number, month: string): void;
+}
+
+export interface RecurrenceRepository extends RecurrenceReader, RecurrenceSkipRecorder {
   create(input: CreateRecurrenceInput): RecurringRuleRecord;
   update(id: number, input: UpdateRecurrenceInput): RecurringRuleRecord | null;
   delete(id: number): boolean;
+  listSkippedRuleIdsForMonth(month: string): number[];
 }

@@ -83,12 +83,15 @@ export function createApiApp(): Hono {
     categoryRepo,
     accountRepo,
     creditCardRepo,
+    recurrenceService,
+    recurrenceRepo,
   );
   const overviewService = new OverviewService(
     transactionRepo,
     categoryRepo,
     overviewMetrics,
     systemClock,
+    recurrenceService,
   );
 
   const api = new Hono();

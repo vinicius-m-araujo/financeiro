@@ -7,6 +7,10 @@ import type { AccountReader } from '../repositories/ports/account-repository.js'
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type {
+  MonthRecurrenceEnsurer,
+  RecurrenceSkipRecorder,
+} from '../repositories/ports/recurrence-repository.js';
+import type {
   TransactionFilter,
   TransactionRepository,
   UpdateTransactionInput,
@@ -31,10 +35,13 @@ export class TransactionService {
     private readonly categoryReader: CategoryReader,
     private readonly accountReader: AccountReader,
     private readonly cardReader?: CreditCardReader,
+    private readonly monthEnsurer?: MonthRecurrenceEnsurer,
+    private readonly skipRecorder?: RecurrenceSkipRecorder,
   ) {}
 
   list(filter: TransactionFilter): TransactionRecord[] {
     assertMonthKey(filter.month, 'month');
+    this.monthEnsurer?.ensureMonthMaterialized(filter.month);
     return this.repo.listByFilter(filter);
   }
 
@@ -150,9 +157,13 @@ export class TransactionService {
   }
 
   delete(id: number): void {
-    const deleted = this.repo.delete(id);
-    if (!deleted) {
+    const existing = this.repo.findById(id);
+    if (!existing) {
       throw new NotFoundError('Lançamento não encontrado.');
     }
+    if (existing.recurringRuleId !== null) {
+      this.skipRecorder?.markSkipped(existing.recurringRuleId, existing.competenceMonth);
+    }
+    this.repo.delete(id);
   }
 }

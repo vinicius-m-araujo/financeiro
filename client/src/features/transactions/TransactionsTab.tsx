@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   ReceiptText,
+  Repeat,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface TransactionsTabProps {
   accounts: Account[];
   cards: CreditCard[];
   onNew: () => void;
+  onNewRecurring: () => void;
   onEdit: (tx: Transaction) => void;
   onToggleStatus: (tx: Transaction) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
@@ -44,6 +46,7 @@ export function TransactionsTab({
   accounts,
   cards,
   onNew,
+  onNewRecurring,
   onEdit,
   onToggleStatus,
   onDelete,
@@ -84,10 +87,16 @@ export function TransactionsTab({
           </p>
         </div>
 
-        <button type="button" onClick={onNew} className="m-btn-primary">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Novo lançamento
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onNewRecurring} className="m-btn-secondary">
+            <Repeat className="h-4 w-4" aria-hidden="true" />
+            Gasto recorrente
+          </button>
+          <button type="button" onClick={onNew} className="m-btn-primary">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo lançamento
+          </button>
+        </div>
       </header>
 
       <div className="m-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -196,6 +205,18 @@ export function TransactionsTab({
                             }}
                           >
                             {tx.installmentNumber}/{tx.installmentCount}
+                          </span>
+                        )}
+                        {(tx.recurringRuleId !== null || tx.source === 'recurring') && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--m-surface-subtle)',
+                              color: 'var(--m-primary)',
+                            }}
+                          >
+                            <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
+                            Recorrente
                           </span>
                         )}
                       </div>

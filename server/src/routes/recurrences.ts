@@ -15,6 +15,7 @@ const createRecurrenceSchema = z.object({
   creditCardId: z.number().int().positive().nullable().optional(),
   startMonth: z.string().min(1),
   endMonth: z.string().nullable().optional(),
+  initialStatus: z.enum(['pending', 'paid']).optional(),
 });
 
 const updateRecurrenceSchema = createRecurrenceSchema.partial().extend({

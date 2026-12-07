@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Plus,
   ReceiptText,
+  Repeat,
   ShoppingBag,
 } from 'lucide-react';
 import type { MonthlyProjectionPoint } from '../../api/projection';
@@ -44,7 +45,7 @@ interface OverviewTabProps {
   cards: CreditCard[];
   projection6m: MonthlyProjectionPoint[];
   plans: PurchasePlan[];
-  onNewTransaction: (presetType?: TransactionType) => void;
+  onNewTransaction: (presetType?: TransactionType, presetRecurring?: boolean) => void;
   onToggleStatus: (tx: Transaction) => Promise<void>;
   onNavigate: (tab: NavId) => void;
 }
@@ -308,6 +309,15 @@ export function OverviewTab({
         >
           <ArrowDownLeft className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
           <span>Registrar entrada</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNewTransaction('expense', true)}
+          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
+        >
+          <Repeat className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+          <span>Gasto recorrente</span>
         </button>
 
         <button
@@ -583,12 +593,26 @@ export function OverviewTab({
                     </span>
 
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {tx.description}
-                        {tx.installmentNumber && tx.installmentCount
-                          ? ` (${tx.installmentNumber}/${tx.installmentCount})`
-                          : ''}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium">
+                          {tx.description}
+                          {tx.installmentNumber && tx.installmentCount
+                            ? ` (${tx.installmentNumber}/${tx.installmentCount})`
+                            : ''}
+                        </p>
+                        {(tx.recurringRuleId !== null || tx.source === 'recurring') && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--m-surface-subtle)',
+                              color: 'var(--m-primary)',
+                            }}
+                          >
+                            <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
+                            Recorrente
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-[var(--m-text-secondary)]">
                         {formatDateBr(tx.transactionDate)}
                         {cat ? ` · ${cat.name}` : ''}

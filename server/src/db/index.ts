@@ -72,6 +72,16 @@ export function initializeDatabase(): void {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS recurring_skips (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recurring_rule_id INTEGER NOT NULL REFERENCES recurring_rules(id) ON DELETE CASCADE,
+      competence_month TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_recurring_skips_rule_month
+      ON recurring_skips (recurring_rule_id, competence_month);
+
     CREATE TABLE IF NOT EXISTS transactions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       description TEXT NOT NULL,

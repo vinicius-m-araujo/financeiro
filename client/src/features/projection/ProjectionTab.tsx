@@ -348,7 +348,7 @@ export function ProjectionTab({
           <div>
             <h2 className="font-brand text-base font-semibold">Entradas &amp; Contas Fixas Recorrentes</h2>
             <p className="text-xs text-[var(--m-text-secondary)]">
-              Salário, aluguel, assinaturas e contas anuais que alimentam a projeção.
+              Salário, aluguel e assinaturas que aparecem automaticamente ao abrir cada mês.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
