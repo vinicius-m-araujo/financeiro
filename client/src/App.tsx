@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createCategory, type SaveCategoryPayload } from './api/categories';
+import { triggerBackupSnapshot } from './api/import-export';
 import { createInstallmentPurchase, type CreateInstallmentPayload } from './api/installments';
 import { createRecurrence, type SaveRecurrencePayload } from './api/recurrences';
 import {
@@ -37,6 +38,7 @@ export default function App() {
   const [presetType, setPresetType] = useState<TransactionType>('expense');
   const [presetRecurring, setPresetRecurring] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [backupStatus, setBackupStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const {
     health,
@@ -61,6 +63,39 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('financeiro:privacy', String(isPrivate));
   }, [isPrivate]);
+
+  useEffect(() => {
+    function handlePageHide() {
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon('/api/import-export/backup/snapshot');
+      }
+    }
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, []);
+
+  async function handleQuickBackup() {
+    if (backupStatus === 'saving') return;
+    setBackupStatus('saving');
+    try {
+      const result = await triggerBackupSnapshot(true);
+      const downloadUrl = result.backup
+        ? `/api/import-export/backups/${encodeURIComponent(result.backup.filename)}`
+        : '/api/import-export/backup';
+      const anchor = document.createElement('a');
+      anchor.href = downloadUrl;
+      anchor.download = result.backup?.filename ?? 'financeiro-backup.db';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setBackupStatus('saved');
+      window.setTimeout(() => setBackupStatus('idle'), 2500);
+    } catch {
+      setBackupStatus('idle');
+    }
+  }
 
   function openNewTransaction(type: TransactionType = 'expense', recurring = false) {
     setEditingTx(null);
@@ -116,6 +151,8 @@ export default function App() {
         onToggleTheme={() => setDark((prev) => !prev)}
         isPrivate={isPrivate}
         onTogglePrivacy={() => setIsPrivate((prev) => !prev)}
+        onQuickBackup={() => void handleQuickBackup()}
+        backupStatus={backupStatus}
         dbConnected={health?.database === 'connected'}
       >
         {activeTab === 'overview' && (

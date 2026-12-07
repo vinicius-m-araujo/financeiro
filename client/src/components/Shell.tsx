@@ -1,9 +1,11 @@
 import {
   CalendarRange,
+  Check,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Database,
+  Download,
   Eye,
   EyeOff,
   LayoutDashboard,
@@ -33,6 +35,8 @@ interface ShellProps {
   onToggleTheme: () => void;
   isPrivate: boolean;
   onTogglePrivacy: () => void;
+  onQuickBackup: () => void;
+  backupStatus?: 'idle' | 'saving' | 'saved';
   dbConnected: boolean;
   children: ReactNode;
 }
@@ -63,6 +67,8 @@ export function Shell({
   onToggleTheme,
   isPrivate,
   onTogglePrivacy,
+  onQuickBackup,
+  backupStatus = 'idle',
   dbConnected,
   children,
 }: ShellProps) {
@@ -161,6 +167,26 @@ export function Shell({
         >
           <button
             type="button"
+            onClick={onQuickBackup}
+            disabled={backupStatus === 'saving'}
+            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-white/10 disabled:opacity-60"
+          >
+            {backupStatus === 'saved' ? (
+              <Check className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Download className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>
+              {backupStatus === 'saving'
+                ? 'Gerando backup...'
+                : backupStatus === 'saved'
+                  ? 'Backup salvo!'
+                  : 'Fazer backup'}
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={onTogglePrivacy}
             aria-pressed={isPrivate}
             className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-white/10"
@@ -236,6 +262,19 @@ export function Shell({
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onQuickBackup}
+            disabled={backupStatus === 'saving'}
+            aria-label="Fazer backup"
+            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:bg-[var(--m-surface-card-hover)]"
+          >
+            {backupStatus === 'saved' ? (
+              <Check className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+            ) : (
+              <Download className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
           <button
             type="button"
             onClick={onTogglePrivacy}

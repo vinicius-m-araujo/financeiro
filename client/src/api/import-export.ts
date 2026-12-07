@@ -53,3 +53,24 @@ export function commitCsvImport(
     },
   );
 }
+
+export interface SavedBackupInfo {
+  filename: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export function triggerBackupSnapshot(
+  force = false,
+): Promise<{ created: boolean; backup: SavedBackupInfo | null }> {
+  const query = force ? '?force=true' : '';
+  return apiRequest<{ created: boolean; backup: SavedBackupInfo | null }>(
+    `/api/import-export/backup/snapshot${query}`,
+    { method: 'POST' },
+  );
+}
+
+export async function fetchSavedBackups(): Promise<SavedBackupInfo[]> {
+  const data = await apiRequest<{ items: SavedBackupInfo[] }>('/api/import-export/backups');
+  return data.items;
+}

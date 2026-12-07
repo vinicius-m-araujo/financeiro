@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { db, sqlite } from './db/index.js';
 import { systemClock } from './domain/clock.js';
 import { GenericBrazilianCsvParser } from './domain/csv-parser.js';
+import { env } from './env.js';
 import { SqliteAccountRepository } from './repositories/sqlite/sqlite-account-repository.js';
 import { SqliteBackupProvider } from './repositories/sqlite/sqlite-backup-provider.js';
 import { SqliteCategoryRepository } from './repositories/sqlite/sqlite-category-repository.js';
@@ -33,7 +34,10 @@ import { PurchasePlanService } from './services/purchase-plan-service.js';
 import { RecurrenceService } from './services/recurrence-service.js';
 import { TransactionService } from './services/transaction-service.js';
 
-export function createApiApp(): Hono {
+export function createAppContainer(): {
+  api: Hono;
+  importExportService: ImportExportService;
+} {
   const categoryRepo = new SqliteCategoryRepository(db);
   const accountRepo = new SqliteAccountRepository(db);
   const creditCardRepo = new SqliteCreditCardRepository(db);
@@ -82,6 +86,11 @@ export function createApiApp(): Hono {
     creditCardRepo,
     backupProvider,
     systemClock,
+    {
+      backupDir: env.backupDir,
+      retentionCount: env.backupRetentionCount,
+      snapshotCooldownMs: env.snapshotCooldownMs,
+    },
   );
   const transactionService = new TransactionService(
     transactionRepo,
@@ -118,5 +127,5 @@ export function createApiApp(): Hono {
   api.route('/import-export', createImportExportRouter(importExportService));
   api.route('/transactions', createTransactionsRouter(transactionService, systemClock));
 
-  return api;
+  return { api, importExportService };
 }

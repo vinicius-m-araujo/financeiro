@@ -62,8 +62,30 @@ export function createImportExportRouter(service: ImportExportService): Hono {
     });
   });
 
-  router.get('/backup', async (c) => {
+  router.get('/backup', async (_c) => {
     const { filename, data } = await service.createBackup();
+    return new Response(new Uint8Array(data), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    });
+  });
+
+  router.post('/backup/snapshot', async (c) => {
+    const force = c.req.query('force') === 'true';
+    const result = await service.createSnapshotIfNeeded(force);
+    return c.json(result, result.created ? 201 : 200);
+  });
+
+  router.get('/backups', async (c) => {
+    const items = await service.listSavedBackups();
+    return c.json({ items });
+  });
+
+  router.get('/backups/:filename', async (c) => {
+    const { filename, data } = await service.getSavedBackupBuffer(c.req.param('filename'));
     return new Response(new Uint8Array(data), {
       status: 200,
       headers: {

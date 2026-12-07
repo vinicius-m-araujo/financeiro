@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Clock } from '../../src/domain/clock.js';
 import { GenericBrazilianCsvParser } from '../../src/domain/csv-parser.js';
+import { ValidationError } from '../../src/domain/errors.js';
 import type {
   CreditCardRecord,
   TransactionRecord,
   TransactionStatus,
 } from '../../src/domain/types.js';
 import type { AccountReader } from '../../src/repositories/ports/account-repository.js';
-import type { DatabaseBackupProvider } from '../../src/repositories/ports/backup-provider.js';
+import type {
+  DatabaseBackupProvider,
+  SavedBackupInfo,
+} from '../../src/repositories/ports/backup-provider.js';
 import type { CategoryReader } from '../../src/repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../../src/repositories/ports/credit-card-repository.js';
 import type {
@@ -48,11 +52,34 @@ class FakeTxRepo implements TransactionRepository {
   delete = () => false;
 }
 
-const fakeClock: Clock = {
-  todayDateKey: () => '2026-12-07',
-  currentMonthKey: () => '2026-12',
-  nowIso: () => '2026-12-07T00:00:00.000Z',
-};
+class FakeBackupProvider implements DatabaseBackupProvider {
+  readonly saved: Array<{ dir: string; filename: string; retentionCount: number }> = [];
+
+  async createBackupBuffer(): Promise<Buffer> {
+    return Buffer.from('SQLite format 3');
+  }
+
+  async saveBackupToDirectory(
+    dir: string,
+    filename: string,
+    retentionCount: number,
+  ): Promise<SavedBackupInfo> {
+    this.saved.push({ dir, filename, retentionCount });
+    return {
+      filename,
+      sizeBytes: 4096,
+      createdAt: '2026-12-07T21:00:00.000Z',
+    };
+  }
+
+  async listBackups(): Promise<SavedBackupInfo[]> {
+    return [];
+  }
+
+  async readBackupFile(): Promise<Buffer | null> {
+    return null;
+  }
+}
 
 describe('ImportExportService', () => {
   it('importa linhas CSV calculando competência do cartão pelo dia de fechamento', () => {
@@ -75,8 +102,10 @@ describe('ImportExportService', () => {
             }
           : null,
     };
-    const backupProvider: DatabaseBackupProvider = {
-      createBackupBuffer: async () => Buffer.from('SQLite format 3'),
+    const fakeClock: Clock = {
+      todayDateKey: () => '2026-12-07',
+      currentMonthKey: () => '2026-12',
+      nowIso: () => '2026-12-07T21:00:00.000Z',
     };
 
     const service = new ImportExportService(
@@ -85,7 +114,7 @@ describe('ImportExportService', () => {
       catReader,
       accReader,
       cardReader,
-      backupProvider,
+      new FakeBackupProvider(),
       fakeClock,
     );
 
@@ -97,5 +126,48 @@ describe('ImportExportService', () => {
     assert.equal(result.importedCount, 2);
     assert.equal(result.transactions[0].competenceMonth, '2026-12');
     assert.equal(result.transactions[1].competenceMonth, '2027-01');
+  });
+
+  it('gera backup no shutdown e respeita cooldown em snapshots salvo quando force=true', async () => {
+    let nowIso = '2026-12-07T21:00:00.000Z';
+    const clock: Clock = {
+      todayDateKey: () => '2026-12-07',
+      currentMonthKey: () => '2026-12',
+      nowIso: () => nowIso,
+    };
+    const backupProvider = new FakeBackupProvider();
+    const catReader: CategoryReader = { list: () => [], findById: () => null, count: () => 0 };
+    const accReader: AccountReader = { list: () => [], findById: () => null };
+    const cardReader: CreditCardReader = { list: () => [], findById: () => null };
+
+    const service = new ImportExportService(
+      [new GenericBrazilianCsvParser()],
+      new FakeTxRepo(),
+      catReader,
+      accReader,
+      cardReader,
+      backupProvider,
+      clock,
+      {
+        backupDir: '/tmp/backups',
+        retentionCount: 5,
+        snapshotCooldownMs: 60_000,
+      },
+    );
+
+    const shutdown = await service.createShutdownBackup();
+    assert.equal(shutdown.filename, 'financeiro-shutdown-2026-12-07_21-00-00.db');
+
+    const firstSnap = await service.createSnapshotIfNeeded(false);
+    assert.equal(firstSnap.created, true);
+
+    nowIso = '2026-12-07T21:00:10.000Z';
+    const skippedSnap = await service.createSnapshotIfNeeded(false);
+    assert.equal(skippedSnap.created, false);
+
+    const forcedSnap = await service.createSnapshotIfNeeded(true);
+    assert.equal(forcedSnap.created, true);
+
+    await assert.rejects(() => service.getSavedBackupBuffer('../secret.db'), ValidationError);
   });
 });

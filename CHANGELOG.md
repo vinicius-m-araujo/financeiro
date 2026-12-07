@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- Backup automático do SQLite no encerramento do servidor/Docker (`SIGTERM`/`SIGINT`), snapshot automático via `pagehide` ao fechar a aba (com cooldown), histórico de backups em `./data/backups/` e botão rápido **Fazer backup** na barra lateral e no mobile.
 - Modelo de planilha CSV para download (`GET /api/import-export/csv/template` e botão *Baixar modelo (.csv)* em Categorias & CSV) compatível com Excel/Planilhas.
 - Modo **Parcelada** integrado ao modal de criação de transações (com número de parcelas, quantidade já paga, alinhamento opcional de parcelas já pagas em meses anteriores e suporte também em Cartões).
 - Criação rápida de categoria inline (com nome e cor) dentro do modal de criação/edição de transações, compras parceladas, planos de compra e regras recorrentes (`CategorySelectWithCreate`).

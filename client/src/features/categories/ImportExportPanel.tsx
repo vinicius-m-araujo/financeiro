@@ -1,9 +1,11 @@
-import { Download, FileSpreadsheet, Upload } from 'lucide-react';
-import { useState, type ChangeEvent } from 'react';
+import { Download, FileSpreadsheet, HardDriveDownload, Upload } from 'lucide-react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import {
   commitCsvImport,
+  fetchSavedBackups,
   previewCsvImport,
   type CsvPreviewResponse,
+  type SavedBackupInfo,
 } from '../../api/import-export';
 import type { Account, Category, CreditCard, TransactionStatus } from '../../api/types';
 import { MoneyValue } from '../../components/MoneyValue';
@@ -35,6 +37,20 @@ export function ImportExportPanel({
   const [competenceMonth, setCompetenceMonth] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [savedBackups, setSavedBackups] = useState<SavedBackupInfo[]>([]);
+
+  const loadBackups = useCallback(async () => {
+    try {
+      const items = await fetchSavedBackups();
+      setSavedBackups(items);
+    } catch {
+      // Silencioso para não poluir caso ainda não haja diretório
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBackups();
+  }, [loadBackups]);
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -316,6 +332,59 @@ export function ImportExportPanel({
               ))}
             </div>
           </div>
+        )}
+      </div>
+
+      <div
+        className="mt-6 border-t pt-5"
+        style={{ borderColor: 'var(--m-border)' }}
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="font-brand flex items-center gap-2 text-sm font-semibold">
+              <HardDriveDownload className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+              Backups automáticos salvos (./data/backups)
+            </h3>
+            <p className="text-xs text-[var(--m-text-secondary)]">
+              Gerados automaticamente ao fechar o app/Docker e ao clicar em Fazer backup.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadBackups()}
+            className="text-xs font-semibold text-[var(--m-primary)] hover:underline"
+          >
+            Atualizar
+          </button>
+        </div>
+
+        {savedBackups.length === 0 ? (
+          <p className="text-xs text-[var(--m-text-secondary)]">
+            Nenhum backup automático gravado ainda.
+          </p>
+        ) : (
+          <ul className="divide-y text-xs" style={{ borderColor: 'var(--m-border)' }}>
+            {savedBackups.map((item) => (
+              <li
+                key={item.filename}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+                style={{ borderColor: 'var(--m-border)' }}
+              >
+                <span className="font-mono">{item.filename}</span>
+                <div className="flex items-center gap-3">
+                  <span className="tabular-nums text-[var(--m-text-secondary)]">
+                    {Math.round(item.sizeBytes / 1024)} KB
+                  </span>
+                  <a
+                    href={`/api/import-export/backups/${encodeURIComponent(item.filename)}`}
+                    className="font-semibold text-[var(--m-primary)] hover:underline"
+                  >
+                    Baixar
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </section>

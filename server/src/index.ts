@@ -3,8 +3,8 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { createApiApp } from './container.js';
-import { initializeDatabase } from './db/index.js';
+import { createAppContainer } from './container.js';
+import { initializeDatabase, sqlite } from './db/index.js';
 import { seedDefaultCategories } from './db/seed.js';
 import { env } from './env.js';
 
@@ -12,8 +12,9 @@ initializeDatabase();
 seedDefaultCategories();
 
 const app = new Hono();
+const { api, importExportService } = createAppContainer();
 
-app.route('/api', createApiApp());
+app.route('/api', api);
 
 if (fs.existsSync(env.clientDistPath)) {
   const staticRoot = path.relative(process.cwd(), env.clientDistPath).replaceAll('\\', '/') || '.';
@@ -29,7 +30,7 @@ if (fs.existsSync(env.clientDistPath)) {
   });
 }
 
-serve(
+const server = serve(
   {
     fetch: app.fetch,
     port: env.port,
@@ -39,3 +40,36 @@ serve(
     console.log(`Servidor rodando em http://localhost:${info.port}`);
   },
 );
+
+let shuttingDown = false;
+
+async function gracefulShutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Recebido ${signal}; encerrando servidor...`);
+
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+
+  if (env.autoBackupOnShutdown) {
+    try {
+      const backup = await importExportService.createShutdownBackup();
+      console.log(`Backup automático salvo: ${backup.filename} (${backup.sizeBytes} bytes)`);
+    } catch (err) {
+      console.error('Erro ao gerar backup automático no encerramento:', err);
+    }
+  }
+
+  try {
+    sqlite.pragma('wal_checkpoint(TRUNCATE)');
+    sqlite.close();
+  } catch (err) {
+    console.error('Erro ao fechar SQLite:', err);
+  }
+
+  process.exit(0);
+}
+
+process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
