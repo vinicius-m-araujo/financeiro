@@ -1,4 +1,15 @@
-import { CheckCircle2, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  CreditCard as CreditCardIcon,
+  Pencil,
+  Plus,
+  ReceiptText,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type {
   Account,
@@ -9,9 +20,12 @@ import type {
   TransactionType,
 } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
-import { formatCents, formatDateBr } from '../../lib/format';
+import { MoneyValue } from '../../components/MoneyValue';
+import { formatDateBr, formatMonthLabel } from '../../lib/format';
 
 interface TransactionsTabProps {
+  month: string;
+  isPrivate: boolean;
   transactions: Transaction[];
   categories: Category[];
   accounts: Account[];
@@ -23,6 +37,8 @@ interface TransactionsTabProps {
 }
 
 export function TransactionsTab({
+  month,
+  isPrivate,
   transactions,
   categories,
   accounts,
@@ -54,40 +70,45 @@ export function TransactionsTab({
   }, [transactions, search, typeFilter, statusFilter, categoryFilter]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Lançamentos do Mês</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--m-primary)]">
+            Movimentações
+          </p>
+          <h1 className="font-brand mt-0.5 text-2xl font-bold tracking-tight">
+            Extrato · <span className="capitalize">{formatMonthLabel(month)}</span>
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--m-text-secondary)]">
             {filtered.length} de {transactions.length} lançamento(s)
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onNew}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-        >
-          <Plus className="h-4 w-4" />
+
+        <button type="button" onClick={onNew} className="m-btn-primary">
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Novo lançamento
         </button>
-      </div>
+      </header>
 
-      <div className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4">
+      <div className="m-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+          <Search
+            className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[var(--m-text-muted)]"
+            aria-hidden="true"
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar descrição..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-9 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+            className="m-input pl-10"
           />
         </div>
 
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | TransactionType)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+          className="m-input"
         >
           <option value="all">Todos os tipos</option>
           <option value="income">Entradas</option>
@@ -97,7 +118,7 @@ export function TransactionsTab({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | TransactionStatus)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+          className="m-input"
         >
           <option value="all">Todos os status</option>
           <option value="paid">Pago / Recebido</option>
@@ -107,7 +128,7 @@ export function TransactionsTab({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+          className="m-input"
         >
           <option value="all">Todas as categorias</option>
           {categories.map((cat) => (
@@ -120,116 +141,151 @@ export function TransactionsTab({
 
       {filtered.length === 0 ? (
         <EmptyState
+          icon={ReceiptText}
           title="Nenhum lançamento encontrado"
-          description="Adicione uma receita/despesa ou ajuste os filtros acima."
+          description="Adicione uma entrada/despesa ou ajuste os filtros selecionados."
           action={
-            <button
-              type="button"
-              onClick={onNew}
-              className="rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
+            <button type="button" onClick={onNew} className="m-btn-primary">
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Adicionar lançamento
             </button>
           }
         />
       ) : (
-        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-          {filtered.map((tx) => {
-            const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
-            const acc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
-            const card = tx.creditCardId ? cardMap.get(tx.creditCardId) : undefined;
+        <div className="m-card overflow-hidden">
+          <ul className="divide-y" style={{ borderColor: 'var(--m-border)' }}>
+            {filtered.map((tx) => {
+              const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
+              const acc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
+              const card = tx.creditCardId ? cardMap.get(tx.creditCardId) : undefined;
 
-            return (
-              <div
-                key={tx.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void onToggleStatus(tx)}
-                    className="shrink-0 rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    title={tx.status === 'paid' ? 'Marcar como pendente' : 'Marcar como pago'}
-                  >
-                    {tx.status === 'paid' ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                    ) : (
-                      <Clock className="h-5 w-5 text-amber-500" />
-                    )}
-                  </button>
-
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium">{tx.description}</span>
-                      {tx.installmentNumber && tx.installmentCount && (
-                        <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[11px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                          {tx.installmentNumber}/{tx.installmentCount}
-                        </span>
+              return (
+                <li
+                  key={tx.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--m-surface-card-hover)] sm:px-5"
+                  style={{ borderColor: 'var(--m-border)' }}
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: 'var(--m-surface-subtle)',
+                        color:
+                          tx.type === 'income' ? 'var(--app-income)' : 'var(--app-expense)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {tx.type === 'income' ? (
+                        <ArrowDownLeft className="h-4 w-4" />
+                      ) : card ? (
+                        <CreditCardIcon className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
                       )}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                      <span>{formatDateBr(tx.transactionDate)}</span>
-                      {cat && (
-                        <span className="inline-flex items-center gap-1">
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-medium">{tx.description}</span>
+                        {tx.installmentNumber && tx.installmentCount && (
                           <span
-                            className="inline-block h-2 w-2 rounded-full"
-                            style={{ backgroundColor: cat.color }}
-                          />
-                          {cat.name}
-                        </span>
-                      )}
-                      {acc && <span>• {acc.name}</span>}
-                      {card && <span>• Cartão {card.name}</span>}
+                            className="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                            style={{
+                              backgroundColor: 'var(--m-primary-container)',
+                              color: 'var(--m-primary)',
+                            }}
+                          >
+                            {tx.installmentNumber}/{tx.installmentCount}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-[var(--m-text-secondary)]">
+                        {formatDateBr(tx.transactionDate)}
+                        {cat ? ` · ${cat.name}` : ''}
+                        {acc ? ` · ${acc.name}` : ''}
+                        {card ? ` · ${card.name}` : ''}
+                      </p>
                     </div>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-sm font-semibold ${
-                      tx.type === 'income'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-rose-600 dark:text-rose-400'
-                    }`}
-                  >
-                    {tx.type === 'income' ? '+' : '-'}
-                    {formatCents(tx.amountCents)}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => onEdit(tx)}
-                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                    aria-label="Editar"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-
-                  {confirmDeleteId === tx.id ? (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null);
-                        void onDelete(tx.id);
+                      onClick={() => void onToggleStatus(tx)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold"
+                      style={{
+                        backgroundColor:
+                          tx.status === 'paid'
+                            ? 'var(--m-primary-container)'
+                            : 'var(--m-surface-card-hover)',
+                        color:
+                          tx.status === 'paid' ? 'var(--app-income)' : 'var(--app-pending)',
                       }}
-                      className="rounded-lg bg-rose-600 px-2 py-1 text-xs font-medium text-white hover:bg-rose-700"
+                      title="Alternar status pago/pendente"
                     >
-                      Confirmar
+                      {tx.status === 'paid' ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          {tx.type === 'income' ? 'Recebido' : 'Pago'}
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                          Pendente
+                        </>
+                      )}
                     </button>
-                  ) : (
+
+                    <span
+                      className={`min-w-24 text-right text-sm font-semibold ${
+                        tx.type === 'income'
+                          ? 'text-[var(--app-income)]'
+                          : 'text-[var(--app-expense)]'
+                      }`}
+                    >
+                      <MoneyValue
+                        cents={tx.type === 'income' ? tx.amountCents : -tx.amountCents}
+                        signed
+                        hidden={isPrivate}
+                      />
+                    </span>
+
                     <button
                       type="button"
-                      onClick={() => setConfirmDeleteId(tx.id)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60"
-                      aria-label="Excluir"
+                      onClick={() => onEdit(tx)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:bg-[var(--m-surface-subtle)]"
+                      aria-label="Editar lançamento"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+
+                    {confirmDeleteId === tx.id ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          void onDelete(tx.id);
+                        }}
+                        className="rounded-full px-3 py-1.5 text-xs font-semibold text-white"
+                        style={{ backgroundColor: 'var(--app-expense)' }}
+                      >
+                        Confirmar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(tx.id)}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
+                        aria-label="Excluir lançamento"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       )}
     </div>

@@ -83,3 +83,23 @@ export function previewInvoiceMonth(purchaseDate: string, closingDay: number | n
   if (!day) return monthKey;
   return day < closingDay ? monthKey : shiftMonth(monthKey, 1);
 }
+
+export function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Bom dia';
+  if (hour < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
+export function formatSignedCents(
+  cents: number,
+  options?: { signed?: boolean; forcePositiveSign?: boolean },
+): string {
+  const absFormatted = formatCents(Math.abs(cents));
+  if (!options?.signed) {
+    return cents < 0 ? `− ${absFormatted}` : absFormatted;
+  }
+  if (cents < 0) return `− ${absFormatted}`;
+  if (cents > 0 || options.forcePositiveSign) return `+ ${absFormatted}`;
+  return absFormatted;
+}

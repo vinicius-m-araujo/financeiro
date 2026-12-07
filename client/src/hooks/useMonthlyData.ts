@@ -4,6 +4,8 @@ import { fetchCategories } from '../api/categories';
 import { fetchCreditCards } from '../api/credit-cards';
 import { fetchInstallmentGroups, type InstallmentGroup } from '../api/installments';
 import { fetchHealth, fetchOverview } from '../api/overview';
+import { fetchProjection, type MonthlyProjectionPoint } from '../api/projection';
+import { fetchPurchasePlans, type PurchasePlan } from '../api/purchase-plans';
 import { fetchTransactions } from '../api/transactions';
 import type {
   Account,
@@ -22,6 +24,8 @@ export function useMonthlyData(month: string) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [installmentGroups, setInstallmentGroups] = useState<InstallmentGroup[]>([]);
+  const [projection6m, setProjection6m] = useState<MonthlyProjectionPoint[]>([]);
+  const [plans, setPlans] = useState<PurchasePlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,16 +33,27 @@ export function useMonthlyData(month: string) {
     setLoading(true);
     setError(null);
     try {
-      const [healthData, overviewData, txData, catData, accData, cardData, instData] =
-        await Promise.all([
-          fetchHealth(),
-          fetchOverview(month),
-          fetchTransactions({ month }),
-          fetchCategories(),
-          fetchAccounts(),
-          fetchCreditCards(),
-          fetchInstallmentGroups(),
-        ]);
+      const [
+        healthData,
+        overviewData,
+        txData,
+        catData,
+        accData,
+        cardData,
+        instData,
+        projData,
+        plansData,
+      ] = await Promise.all([
+        fetchHealth(),
+        fetchOverview(month),
+        fetchTransactions({ month }),
+        fetchCategories(),
+        fetchAccounts(),
+        fetchCreditCards(),
+        fetchInstallmentGroups(),
+        fetchProjection(month, 6),
+        fetchPurchasePlans(),
+      ]);
       setHealth(healthData);
       setOverview(overviewData);
       setTransactions(txData);
@@ -46,6 +61,8 @@ export function useMonthlyData(month: string) {
       setAccounts(accData);
       setCards(cardData);
       setInstallmentGroups(instData);
+      setProjection6m(projData.points);
+      setPlans(plansData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível carregar os dados.');
     } finally {
@@ -65,6 +82,8 @@ export function useMonthlyData(month: string) {
     accounts,
     cards,
     installmentGroups,
+    projection6m,
+    plans,
     loading,
     error,
     reload,

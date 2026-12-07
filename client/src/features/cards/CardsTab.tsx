@@ -15,8 +15,8 @@ import {
 import type { Category, CreditCard } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
+import { MoneyValue } from '../../components/MoneyValue';
 import {
-  formatCents,
   formatDateBr,
   formatMonthLabel,
   parseBrlInputToCents,
@@ -26,6 +26,7 @@ import {
 
 interface CardsTabProps {
   month: string;
+  isPrivate: boolean;
   cards: CreditCard[];
   categories: Category[];
   installmentGroups: InstallmentGroup[];
@@ -34,6 +35,7 @@ interface CardsTabProps {
 
 export function CardsTab({
   month,
+  isPrivate,
   cards,
   categories,
   installmentGroups,
@@ -45,14 +47,12 @@ export function CardsTab({
   const [instModalOpen, setInstModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Form cartão
   const [cardName, setCardName] = useState('');
   const [closingDay, setClosingDay] = useState('10');
   const [dueDay, setDueDay] = useState('17');
   const [limitInput, setLimitInput] = useState('');
-  const [cardColor, setCardColor] = useState('#8b5cf6');
+  const [cardColor, setCardColor] = useState('#15803d');
 
-  // Form compra parcelada
   const [instDesc, setInstDesc] = useState('');
   const [instAmount, setInstAmount] = useState('');
   const [instCount, setInstCount] = useState('3');
@@ -164,16 +164,24 @@ export function CardsTab({
   return (
     <div className="space-y-6">
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+        <div
+          className="m-card px-4 py-3 text-sm"
+          style={{ borderColor: 'var(--app-expense)', color: 'var(--app-expense)' }}
+        >
           {error}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Cartões &amp; Parcelas</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Fatura calculada pelo dia de fechamento, com ajuste manual opcional.
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--m-primary)]">
+            Crédito &amp; Faturas
+          </p>
+          <h1 className="font-brand mt-0.5 text-2xl font-bold tracking-tight">
+            Cartões &amp; Parcelas
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--m-text-secondary)]">
+            Alocação automática pelo dia de fechamento, com ajuste manual de competência.
           </p>
         </div>
 
@@ -185,38 +193,32 @@ export function CardsTab({
               setInstFirstMonth('');
               setInstModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800"
+            className="m-btn-secondary"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Compra parcelada
           </button>
-          <button
-            type="button"
-            onClick={() => setCardModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-          >
-            <Plus className="h-4 w-4" />
+          <button type="button" onClick={() => setCardModalOpen(true)} className="m-btn-primary">
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Novo cartão
           </button>
         </div>
-      </div>
+      </header>
 
       {cards.length === 0 ? (
         <EmptyState
+          icon={CardIcon}
           title="Nenhum cartão cadastrado"
-          description="Cadastre seus cartões informando fechamento e vencimento para organizar suas faturas."
+          description="Cadastre seus cartões com dia de fechamento e vencimento para acompanhar as faturas mensais."
           action={
-            <button
-              type="button"
-              onClick={() => setCardModalOpen(true)}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
+            <button type="button" onClick={() => setCardModalOpen(true)} className="m-btn-primary">
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Cadastrar primeiro cartão
             </button>
           }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-4 lg:grid-cols-3">
           <div className="space-y-3">
             {cards.map((card) => {
               const active = card.id === selectedCardId;
@@ -224,24 +226,24 @@ export function CardsTab({
                 <div
                   key={card.id}
                   onClick={() => setSelectedCardId(card.id)}
-                  className={`cursor-pointer rounded-2xl border p-4 transition-colors ${
-                    active
-                      ? 'border-emerald-500 bg-white shadow-xs dark:bg-slate-900'
-                      : 'border-slate-200 bg-white/70 hover:bg-white dark:border-slate-800 dark:bg-slate-900/60'
-                  }`}
+                  className="m-card cursor-pointer p-4 transition-all"
+                  style={{
+                    borderColor: active ? 'var(--m-border-focus)' : 'var(--m-border)',
+                    boxShadow: active ? 'var(--m-glow-primary)' : 'none',
+                  }}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3">
                       <span
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-white"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
                         style={{ backgroundColor: card.color }}
                       >
-                        <CardIcon className="h-4 w-4" />
+                        <CardIcon className="h-4 w-4" aria-hidden="true" />
                       </span>
                       <div>
-                        <p className="text-sm font-semibold">{card.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Fecha dia {card.closingDay} • Vence dia {card.dueDay}
+                        <p className="font-brand text-sm font-semibold">{card.name}</p>
+                        <p className="text-xs text-[var(--m-text-secondary)]">
+                          Fecha dia {card.closingDay} · Vence dia {card.dueDay}
                         </p>
                       </div>
                     </div>
@@ -252,15 +254,15 @@ export function CardsTab({
                         e.stopPropagation();
                         void deleteCreditCard(card.id).then(onRefresh);
                       }}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
                       aria-label="Excluir cartão"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                   {card.limitCents && (
-                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                      Limite: {formatCents(card.limitCents)}
+                    <p className="mt-2.5 text-xs text-[var(--m-text-secondary)]">
+                      Limite: <MoneyValue cents={card.limitCents} hidden={isPrivate} />
                     </p>
                   )}
                 </div>
@@ -268,31 +270,43 @@ export function CardsTab({
             })}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+          <div className="m-card p-5 sm:p-6 lg:col-span-2">
             {selectedCard && invoice ? (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+              <div className="space-y-5">
+                <div
+                  className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"
+                  style={{ borderColor: 'var(--m-border)' }}
+                >
                   <div>
-                    <h3 className="text-base font-semibold">
-                      Fatura {selectedCard.name} —{' '}
+                    <span
+                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--m-primary-container)',
+                        color: 'var(--m-primary)',
+                      }}
+                    >
+                      Crédito
+                    </span>
+                    <h2 className="font-brand mt-1.5 text-lg font-semibold">
+                      Fatura {selectedCard.name} ·{' '}
                       <span className="capitalize">{formatMonthLabel(month)}</span>
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Pago: {formatCents(invoice.paidCents)} • Pendente:{' '}
-                      {formatCents(invoice.pendingCents)}
+                    </h2>
+                    <p className="text-xs text-[var(--m-text-secondary)]">
+                      Pago: <MoneyValue cents={invoice.paidCents} hidden={isPrivate} /> · Pendente:{' '}
+                      <MoneyValue cents={invoice.pendingCents} hidden={isPrivate} />
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-xl font-semibold text-rose-600 dark:text-rose-400">
-                      {formatCents(invoice.totalCents)}
+                    <span className="font-brand text-xl font-bold text-[var(--app-expense)]">
+                      <MoneyValue cents={-invoice.totalCents} signed hidden={isPrivate} />
                     </span>
                     {invoice.pendingCents > 0 && (
                       <button
                         type="button"
                         onClick={() => void handlePayInvoice()}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+                        className="m-btn-primary"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                         Pagar fatura
                       </button>
                     )}
@@ -300,19 +314,22 @@ export function CardsTab({
                 </div>
 
                 {selectedCard.limitCents && (
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between text-xs text-[var(--m-text-secondary)]">
                       <span>Uso do limite na fatura</span>
-                      <span>
+                      <span className="tabular-nums font-medium">
                         {Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-[3px] w-full overflow-hidden rounded-full"
+                      style={{ backgroundColor: 'var(--m-border)' }}
+                    >
                       <div
                         className="h-full rounded-full transition-all"
                         style={{
                           width: `${Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%`,
-                          backgroundColor: selectedCard.color,
+                          backgroundColor: 'var(--m-primary)',
                         }}
                       />
                     </div>
@@ -321,13 +338,18 @@ export function CardsTab({
 
                 {invoice.items.length === 0 ? (
                   <EmptyState
+                    icon={CardIcon}
                     title="Fatura zerada neste mês"
                     description="Nenhum lançamento alocado para esta competência."
                   />
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <ul className="divide-y" style={{ borderColor: 'var(--m-border)' }}>
                     {invoice.items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between py-2.5 text-sm">
+                      <li
+                        key={item.id}
+                        className="flex items-center justify-between py-3 text-sm"
+                        style={{ borderColor: 'var(--m-border)' }}
+                      >
                         <div>
                           <p className="font-medium">
                             {item.description}
@@ -335,79 +357,95 @@ export function CardsTab({
                               ? ` (${item.installmentNumber}/${item.installmentCount})`
                               : ''}
                           </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Compra em {formatDateBr(item.transactionDate)} •{' '}
+                          <p className="text-xs text-[var(--m-text-secondary)]">
+                            Compra em {formatDateBr(item.transactionDate)} ·{' '}
                             {item.status === 'paid' ? 'Pago' : 'Pendente'}
                           </p>
                         </div>
-                        <span className="font-semibold">{formatCents(item.amountCents)}</span>
-                      </div>
+                        <span className="font-semibold text-[var(--app-expense)]">
+                          <MoneyValue cents={-item.amountCents} signed hidden={isPrivate} />
+                        </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             ) : (
-              <p className="text-sm text-slate-500">Carregando fatura...</p>
+              <div className="space-y-3">
+                <div className="m-skeleton h-10 w-1/2" />
+                <div className="m-skeleton h-20 w-full" />
+              </div>
             )}
           </div>
         </div>
       )}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <h3 className="text-base font-semibold">Compras Parceladas Cadastradas</h3>
+      <section className="m-card p-5 sm:p-6">
+        <h3 className="font-brand text-base font-semibold">Compras Parceladas Cadastradas</h3>
         {installmentGroups.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-xs text-[var(--m-text-secondary)]">
             Nenhuma compra parcelada cadastrada ainda.
           </p>
         ) : (
-          <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+          <ul className="mt-3 divide-y" style={{ borderColor: 'var(--m-border)' }}>
             {installmentGroups.map((group) => {
               const card = group.creditCardId ? cards.find((c) => c.id === group.creditCardId) : null;
               return (
-                <div key={group.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <li
+                  key={group.id}
+                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                  style={{ borderColor: 'var(--m-border)' }}
+                >
                   <div>
                     <p className="font-medium">
                       {group.description} ({group.installmentCount}x)
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Compra em {formatDateBr(group.purchaseDate)} • 1ª fatura: {group.firstCompetenceMonth}
-                      {card ? ` • ${card.name}` : ''}
+                    <p className="text-xs text-[var(--m-text-secondary)]">
+                      Compra em {formatDateBr(group.purchaseDate)} · 1ª fatura:{' '}
+                      {group.firstCompetenceMonth}
+                      {card ? ` · ${card.name}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold">{formatCents(group.totalAmountCents)}</span>
+                    <span className="font-semibold">
+                      <MoneyValue cents={group.totalAmountCents} hidden={isPrivate} />
+                    </span>
                     <button
                       type="button"
                       onClick={() => void deleteInstallmentGroup(group.id).then(onRefresh)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
                       aria-label="Excluir parcelamento"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </section>
 
       <Modal open={cardModalOpen} onClose={() => setCardModalOpen(false)} title="Novo cartão">
         <form onSubmit={(e) => void handleCreateCard(e)} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium">Nome do cartão</label>
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Nome do cartão
+            </label>
             <input
               type="text"
               required
               value={cardName}
               onChange={(e) => setCardName(e.target.value)}
-              placeholder="Ex: Nubank, Itaú..."
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              placeholder="Ex: Principal, Black..."
+              className="m-input"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Dia de fechamento</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Dia de fechamento
+              </label>
               <input
                 type="number"
                 min={1}
@@ -415,11 +453,13 @@ export function CardsTab({
                 required
                 value={closingDay}
                 onChange={(e) => setClosingDay(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Dia de vencimento</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Dia de vencimento
+              </label>
               <input
                 type="number"
                 min={1}
@@ -427,44 +467,41 @@ export function CardsTab({
                 required
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Limite (R$, opcional)</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Limite (R$, opcional)
+              </label>
               <input
                 type="text"
                 inputMode="decimal"
                 value={limitInput}
                 onChange={(e) => setLimitInput(e.target.value)}
                 placeholder="5000,00"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Cor</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Cor
+              </label>
               <input
                 type="color"
                 value={cardColor}
                 onChange={(e) => setCardColor(e.target.value)}
-                className="h-9 w-full cursor-pointer rounded-xl border border-slate-200 bg-transparent dark:border-slate-700"
+                className="m-input cursor-pointer p-1"
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setCardModalOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm dark:border-slate-700"
-            >
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setCardModalOpen(false)} className="m-btn-secondary">
               Cancelar
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
+            <button type="submit" className="m-btn-primary">
               Salvar cartão
             </button>
           </div>
@@ -478,19 +515,23 @@ export function CardsTab({
       >
         <form onSubmit={(e) => void handleCreateInstallment(e)} className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-medium">Descrição</label>
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Descrição
+            </label>
             <input
               type="text"
               required
               value={instDesc}
               onChange={(e) => setInstDesc(e.target.value)}
               placeholder="Ex: Geladeira, Passagem..."
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Valor total (R$)</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Valor total (R$)
+              </label>
               <input
                 type="text"
                 required
@@ -498,11 +539,13 @@ export function CardsTab({
                 value={instAmount}
                 onChange={(e) => setInstAmount(e.target.value)}
                 placeholder="1200,00"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input tabular-nums"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Parcelas</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Parcelas
+              </label>
               <input
                 type="number"
                 min={1}
@@ -510,17 +553,19 @@ export function CardsTab({
                 required
                 value={instCount}
                 onChange={(e) => setInstCount(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Cartão (opcional)</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Cartão (opcional)
+              </label>
               <select
                 value={instCardId}
                 onChange={(e) => setInstCardId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               >
                 <option value="">Sem cartão</option>
                 {cards.map((card) => (
@@ -531,11 +576,13 @@ export function CardsTab({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Categoria</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Categoria
+              </label>
               <select
                 value={instCatId}
                 onChange={(e) => setInstCatId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               >
                 <option value="">Sem categoria</option>
                 {categories
@@ -550,39 +597,34 @@ export function CardsTab({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Data da compra</label>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Data da compra
+              </label>
               <input
                 type="date"
                 required
                 value={instDate}
                 onChange={(e) => setInstDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">
-                1ª competência (auto: {suggestedFirstMonth})
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                1ª fatura (auto: {suggestedFirstMonth})
               </label>
               <input
                 type="month"
                 value={instFirstMonth}
                 onChange={(e) => setInstFirstMonth(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="m-input"
               />
             </div>
           </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setInstModalOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm dark:border-slate-700"
-            >
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setInstModalOpen(false)} className="m-btn-secondary">
               Cancelar
             </button>
-            <button
-              type="submit"
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-            >
+            <button type="submit" className="m-btn-primary">
               Gerar parcelas
             </button>
           </div>

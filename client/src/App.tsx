@@ -1,16 +1,3 @@
-import {
-  CalendarRange,
-  ChevronLeft,
-  ChevronRight,
-  CreditCard,
-  Database,
-  LayoutDashboard,
-  Moon,
-  ShoppingBag,
-  Sun,
-  Tags,
-  Wallet,
-} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   createTransaction,
@@ -19,7 +6,9 @@ import {
   updateTransaction,
   type SaveTransactionPayload,
 } from './api/transactions';
-import type { Transaction } from './api/types';
+import type { Transaction, TransactionType } from './api/types';
+import { ErrorToast } from './components/ErrorToast';
+import { Shell, type NavId } from './components/Shell';
 import { CardsTab } from './features/cards/CardsTab';
 import { CategoriesTab } from './features/categories/CategoriesTab';
 import { OverviewTab } from './features/overview/OverviewTab';
@@ -28,18 +17,7 @@ import { ProjectionTab } from './features/projection/ProjectionTab';
 import { TransactionFormModal } from './features/transactions/TransactionFormModal';
 import { TransactionsTab } from './features/transactions/TransactionsTab';
 import { useMonthlyData } from './hooks/useMonthlyData';
-import { currentMonthKey, formatMonthLabel, shiftMonth } from './lib/format';
-
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Visão Mensal', icon: LayoutDashboard },
-  { id: 'transactions', label: 'Lançamentos', icon: Wallet },
-  { id: 'cards', label: 'Cartões & Parcelas', icon: CreditCard },
-  { id: 'plans', label: 'Planos de Compras', icon: ShoppingBag },
-  { id: 'projection', label: 'Projeção 6–12m', icon: CalendarRange },
-  { id: 'categories', label: 'Categorias & CSV', icon: Tags },
-] as const;
-
-type NavId = (typeof NAV_ITEMS)[number]['id'];
+import { currentMonthKey } from './lib/format';
 
 export default function App() {
   const [month, setMonth] = useState<string>(currentMonthKey);
@@ -48,16 +26,43 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     return localStorage.getItem('financeiro:theme') === 'dark';
   });
+  const [isPrivate, setIsPrivate] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('financeiro:privacy') === 'true';
+  });
   const [modalOpen, setModalOpen] = useState(false);
+  const [presetType, setPresetType] = useState<TransactionType>('expense');
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-  const { health, overview, transactions, categories, accounts, cards, installmentGroups, error, reload } =
-    useMonthlyData(month);
+  const {
+    health,
+    overview,
+    transactions,
+    categories,
+    accounts,
+    cards,
+    installmentGroups,
+    projection6m,
+    plans,
+    loading,
+    error,
+    reload,
+  } = useMonthlyData(month);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('financeiro:theme', dark ? 'dark' : 'light');
   }, [dark]);
+
+  useEffect(() => {
+    localStorage.setItem('financeiro:privacy', String(isPrivate));
+  }, [isPrivate]);
+
+  function openNewTransaction(type: TransactionType = 'expense') {
+    setEditingTx(null);
+    setPresetType(type);
+    setModalOpen(true);
+  }
 
   async function handleSaveTransaction(payload: SaveTransactionPayload, editingId?: number) {
     if (editingId) {
@@ -80,114 +85,46 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 font-semibold text-white">
-              R$
-            </div>
-            <div>
-              <h1 className="text-base font-semibold leading-tight">Financeiro</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Controle mensal local &amp; projeções
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 sm:inline-flex">
-              <Database className="h-3.5 w-3.5" />
-              {health?.database === 'connected' ? 'SQLite OK' : '...'}
-            </span>
-
-            <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-              <button
-                type="button"
-                onClick={() => setMonth((prev) => shiftMonth(prev, -1))}
-                className="rounded-md p-1.5 text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700"
-                aria-label="Mês anterior"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="min-w-36 px-2 text-center text-sm font-medium capitalize">
-                {formatMonthLabel(month)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setMonth((prev) => shiftMonth(prev, 1))}
-                className="rounded-md p-1.5 text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-700"
-                aria-label="Próximo mês"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setDark((prev) => !prev)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              aria-label="Alternar tema claro ou escuro"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setActiveTab(id)}
-                className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                  active
-                    ? 'bg-emerald-600 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-      </header>
-
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
-            {error}
-          </div>
-        )}
-
+    <>
+      <Shell
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        month={month}
+        onChangeMonth={setMonth}
+        dark={dark}
+        onToggleTheme={() => setDark((prev) => !prev)}
+        isPrivate={isPrivate}
+        onTogglePrivacy={() => setIsPrivate((prev) => !prev)}
+        dbConnected={health?.database === 'connected'}
+      >
         {activeTab === 'overview' && (
           <OverviewTab
+            month={month}
+            loading={loading}
+            isPrivate={isPrivate}
+            onTogglePrivacy={() => setIsPrivate((prev) => !prev)}
             overview={overview}
             transactions={transactions}
             categories={categories}
+            accounts={accounts}
             cards={cards}
-            onNewTransaction={() => {
-              setEditingTx(null);
-              setModalOpen(true);
-            }}
+            projection6m={projection6m}
+            plans={plans}
+            onNewTransaction={openNewTransaction}
             onToggleStatus={handleToggleStatus}
-            onGoToTransactions={() => setActiveTab('transactions')}
+            onNavigate={setActiveTab}
           />
         )}
 
         {activeTab === 'transactions' && (
           <TransactionsTab
+            month={month}
+            isPrivate={isPrivate}
             transactions={transactions}
             categories={categories}
             accounts={accounts}
             cards={cards}
-            onNew={() => {
-              setEditingTx(null);
-              setModalOpen(true);
-            }}
+            onNew={() => openNewTransaction('expense')}
             onEdit={(tx) => {
               setEditingTx(tx);
               setModalOpen(true);
@@ -200,6 +137,7 @@ export default function App() {
         {activeTab === 'cards' && (
           <CardsTab
             month={month}
+            isPrivate={isPrivate}
             cards={cards}
             categories={categories}
             installmentGroups={installmentGroups}
@@ -210,6 +148,7 @@ export default function App() {
         {activeTab === 'plans' && (
           <PlansTab
             month={month}
+            isPrivate={isPrivate}
             categories={categories}
             cards={cards}
             onRefreshGlobal={reload}
@@ -219,6 +158,7 @@ export default function App() {
         {activeTab === 'projection' && (
           <ProjectionTab
             month={month}
+            isPrivate={isPrivate}
             categories={categories}
             cards={cards}
             onRefreshGlobal={reload}
@@ -234,11 +174,12 @@ export default function App() {
             onRefresh={reload}
           />
         )}
-      </main>
+      </Shell>
 
       <TransactionFormModal
         open={modalOpen}
         defaultMonth={month}
+        presetType={presetType}
         editing={editingTx}
         categories={categories}
         accounts={accounts}
@@ -246,6 +187,8 @@ export default function App() {
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveTransaction}
       />
-    </div>
+
+      <ErrorToast message={error} onRetry={() => void reload()} />
+    </>
   );
 }

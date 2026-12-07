@@ -14,6 +14,7 @@ import { centsToInputValue, parseBrlInputToCents, todayDateKey } from '../../lib
 interface TransactionFormModalProps {
   open: boolean;
   defaultMonth: string;
+  presetType?: TransactionType;
   editing: Transaction | null;
   categories: Category[];
   accounts: Account[];
@@ -25,6 +26,7 @@ interface TransactionFormModalProps {
 export function TransactionFormModal({
   open,
   defaultMonth,
+  presetType = 'expense',
   editing,
   categories,
   accounts,
@@ -33,7 +35,7 @@ export function TransactionFormModal({
   onSubmit,
 }: TransactionFormModalProps) {
   const [description, setDescription] = useState('');
-  const [type, setType] = useState<TransactionType>('expense');
+  const [type, setType] = useState<TransactionType>(presetType);
   const [amountInput, setAmountInput] = useState('');
   const [transactionDate, setTransactionDate] = useState(todayDateKey);
   const [competenceMonth, setCompetenceMonth] = useState(defaultMonth);
@@ -61,7 +63,7 @@ export function TransactionFormModal({
       setNotes(editing.notes ?? '');
     } else {
       setDescription('');
-      setType('expense');
+      setType(presetType);
       setAmountInput('');
       const today = todayDateKey();
       setTransactionDate(today.startsWith(defaultMonth) ? today : `${defaultMonth}-01`);
@@ -72,11 +74,9 @@ export function TransactionFormModal({
       setCreditCardId('');
       setNotes('');
     }
-  }, [open, editing, defaultMonth]);
+  }, [open, editing, defaultMonth, presetType]);
 
-  const filteredCategories = categories.filter(
-    (cat) => cat.type === 'both' || cat.type === type,
-  );
+  const filteredCategories = categories.filter((cat) => cat.type === 'both' || cat.type === type);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -114,45 +114,51 @@ export function TransactionFormModal({
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={editing ? 'Editar lançamento' : 'Novo lançamento'}
-    >
+    <Modal open={open} onClose={onClose} title={editing ? 'Editar lançamento' : 'Novo lançamento'}>
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+          <div
+            className="rounded-xl border px-3 py-2 text-xs"
+            style={{
+              borderColor: 'var(--app-expense)',
+              color: 'var(--app-expense)',
+              backgroundColor: 'var(--m-surface-card-hover)',
+            }}
+          >
             {error}
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+        <div
+          className="grid grid-cols-2 gap-1.5 rounded-[12px] p-1"
+          style={{ backgroundColor: 'var(--m-surface-card-hover)' }}
+        >
           <button
             type="button"
             onClick={() => setType('expense')}
-            className={`rounded-lg py-1.5 text-sm font-medium transition-colors ${
-              type === 'expense'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
+            className="min-h-[40px] rounded-[10px] text-sm font-semibold transition-colors"
+            style={{
+              backgroundColor: type === 'expense' ? 'var(--app-expense)' : 'transparent',
+              color: type === 'expense' ? '#ffffff' : 'var(--m-text-secondary)',
+            }}
           >
-            Saída (Despesa)
+            Saída
           </button>
           <button
             type="button"
             onClick={() => setType('income')}
-            className={`rounded-lg py-1.5 text-sm font-medium transition-colors ${
-              type === 'income'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300'
-            }`}
+            className="min-h-[40px] rounded-[10px] text-sm font-semibold transition-colors"
+            style={{
+              backgroundColor: type === 'income' ? 'var(--m-primary)' : 'transparent',
+              color: type === 'income' ? 'var(--m-on-primary)' : 'var(--m-text-secondary)',
+            }}
           >
-            Entrada (Receita)
+            Entrada
           </button>
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
             Descrição
           </label>
           <input
@@ -161,13 +167,13 @@ export function TransactionFormModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Ex: Supermercado, Salário..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Valor (R$)
             </label>
             <input
@@ -177,18 +183,18 @@ export function TransactionFormModal({
               value={amountInput}
               onChange={(e) => setAmountInput(e.target.value)}
               placeholder="0,00"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input tabular-nums"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Status
             </label>
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as TransactionStatus)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             >
               <option value="paid">{type === 'income' ? 'Recebido' : 'Pago'}</option>
               <option value="pending">Pendente / Previsto</option>
@@ -198,7 +204,7 @@ export function TransactionFormModal({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Data
             </label>
             <input
@@ -206,33 +212,33 @@ export function TransactionFormModal({
               required
               value={transactionDate}
               onChange={(e) => setTransactionDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
-              Mês de Competência
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Competência (fatura/mês)
             </label>
             <input
               type="month"
               required
               value={competenceMonth}
               onChange={(e) => setCompetenceMonth(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             />
           </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Categoria
             </label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             >
               <option value="">Sem categoria</option>
               {filteredCategories.map((cat) => (
@@ -244,13 +250,13 @@ export function TransactionFormModal({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Conta (opcional)
             </label>
             <select
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             >
               <option value="">Nenhuma</option>
               {accounts.map((acc) => (
@@ -264,13 +270,13 @@ export function TransactionFormModal({
 
         {cards.length > 0 && type === 'expense' && (
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Cartão de crédito (opcional)
             </label>
             <select
               value={creditCardId}
               onChange={(e) => setCreditCardId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+              className="m-input"
             >
               <option value="">Sem cartão</option>
               {cards.map((card) => (
@@ -283,7 +289,7 @@ export function TransactionFormModal({
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
+          <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
             Observações (opcional)
           </label>
           <input
@@ -291,23 +297,15 @@ export function TransactionFormModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Detalhes livres..."
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           />
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
+          <button type="button" onClick={onClose} className="m-btn-secondary">
             Cancelar
           </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitting} className="m-btn-primary">
             {submitting ? 'Salvando...' : editing ? 'Salvar alterações' : 'Adicionar'}
           </button>
         </div>

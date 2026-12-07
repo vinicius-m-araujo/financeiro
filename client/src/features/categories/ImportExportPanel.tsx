@@ -6,7 +6,8 @@ import {
   type CsvPreviewResponse,
 } from '../../api/import-export';
 import type { Account, Category, CreditCard, TransactionStatus } from '../../api/types';
-import { formatCents, formatDateBr } from '../../lib/format';
+import { MoneyValue } from '../../components/MoneyValue';
+import { formatDateBr } from '../../lib/format';
 
 interface ImportExportPanelProps {
   month: string;
@@ -95,11 +96,11 @@ export function ImportExportPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    <section className="m-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold">Importação CSV &amp; Backup SQLite</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <h2 className="font-brand text-base font-semibold">Importação CSV &amp; Backup SQLite</h2>
+          <p className="text-xs text-[var(--m-text-secondary)]">
             Importe extratos/faturas CSV ou faça download dos seus dados locais.
           </p>
         </div>
@@ -107,46 +108,58 @@ export function ImportExportPanel({
         <div className="flex flex-wrap gap-2">
           <a
             href={`/api/import-export/csv/export?month=${encodeURIComponent(month)}`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="m-btn-secondary"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
             Exportar {month} (.csv)
           </a>
-          <a
-            href="/api/import-export/backup"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200"
-          >
-            <Download className="h-3.5 w-3.5" />
+          <a href="/api/import-export/backup" className="m-btn-primary">
+            <Download className="h-4 w-4" aria-hidden="true" />
             Backup SQLite (.db)
           </a>
         </div>
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
+        <div
+          className="mt-4 rounded-xl border px-3 py-2 text-xs"
+          style={{ borderColor: 'var(--app-expense)', color: 'var(--app-expense)' }}
+        >
           {error}
         </div>
       )}
       {feedback && (
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+        <div
+          className="mt-4 rounded-xl border px-3 py-2 text-xs"
+          style={{
+            borderColor: 'var(--m-primary)',
+            backgroundColor: 'var(--m-primary-container)',
+            color: 'var(--m-primary)',
+          }}
+        >
           {feedback}
         </div>
       )}
 
       <div className="mt-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-            <Upload className="h-3.5 w-3.5" />
+          <label className="m-btn-secondary cursor-pointer">
+            <Upload className="h-4 w-4" aria-hidden="true" />
             Selecionar arquivo .csv
-            <input type="file" accept=".csv,text/csv" onChange={(e) => void handleFileChange(e)} className="hidden" />
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) => void handleFileChange(e)}
+              className="hidden"
+            />
           </label>
 
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-2 text-xs text-[var(--m-text-secondary)]">
             <input
               type="checkbox"
               checked={invertSign}
               onChange={(e) => setInvertSign(e.target.checked)}
-              className="rounded border-slate-300"
+              className="h-4 w-4 accent-[var(--m-primary)]"
             />
             Inverter sinal (útil para faturas onde compras vêm positivas)
           </label>
@@ -157,14 +170,14 @@ export function ImportExportPanel({
           value={csvText}
           onChange={(e) => setCsvText(e.target.value)}
           placeholder={'Cole o CSV aqui (ex: Data;Descrição;Valor\n07/12/2026;Mercado;-150,00)'}
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-xs outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950"
+          className="m-input min-h-[96px] font-mono text-xs"
         />
 
         <div className="grid gap-2 sm:grid-cols-4">
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as TransactionStatus)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           >
             <option value="paid">Importar como Pago</option>
             <option value="pending">Importar como Pendente</option>
@@ -173,7 +186,7 @@ export function ImportExportPanel({
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           >
             <option value="">Sem categoria padrão</option>
             {categories.map((cat) => (
@@ -186,7 +199,7 @@ export function ImportExportPanel({
           <select
             value={accountId}
             onChange={(e) => setAccountId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           >
             <option value="">Sem conta padrão</option>
             {accounts.map((acc) => (
@@ -199,7 +212,7 @@ export function ImportExportPanel({
           <select
             value={creditCardId}
             onChange={(e) => setCreditCardId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            className="m-input"
           >
             <option value="">Sem cartão padrão</option>
             {cards.map((card) => (
@@ -212,12 +225,12 @@ export function ImportExportPanel({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-500 dark:text-slate-400">Competência fixa (opcional):</span>
+            <span className="text-[var(--m-text-secondary)]">Competência fixa (opcional):</span>
             <input
               type="month"
               value={competenceMonth}
               onChange={(e) => setCompetenceMonth(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
+              className="m-input w-40"
             />
           </div>
 
@@ -226,16 +239,12 @@ export function ImportExportPanel({
               type="button"
               disabled={!csvText.trim()}
               onClick={() => void handlePreview()}
-              className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+              className="m-btn-secondary"
             >
               Pré-visualizar
             </button>
             {preview && preview.rows.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleCommit()}
-                className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-              >
+              <button type="button" onClick={() => void handleCommit()} className="m-btn-primary">
                 Importar {preview.rows.length} linha(s)
               </button>
             )}
@@ -243,12 +252,15 @@ export function ImportExportPanel({
         </div>
 
         {preview && (
-          <div className="mt-3 space-y-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-700">
-            <p className="font-medium">
+          <div
+            className="mt-3 space-y-2 rounded-xl border p-4 text-xs"
+            style={{ borderColor: 'var(--m-border)' }}
+          >
+            <p className="font-semibold">
               Prévia: {preview.rows.length} válida(s), {preview.errors.length} erro(s)
             </p>
             {preview.errors.length > 0 && (
-              <ul className="space-y-0.5 text-rose-600 dark:text-rose-400">
+              <ul className="space-y-0.5 text-[var(--app-expense)]">
                 {preview.errors.slice(0, 5).map((e) => (
                   <li key={e.lineNumber}>
                     Linha {e.lineNumber}: {e.message}
@@ -256,21 +268,30 @@ export function ImportExportPanel({
                 ))}
               </ul>
             )}
-            <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            <div
+              className="max-h-48 divide-y overflow-y-auto"
+              style={{ borderColor: 'var(--m-border)' }}
+            >
               {preview.rows.slice(0, 20).map((row) => (
-                <div key={row.lineNumber} className="flex items-center justify-between py-1.5">
+                <div
+                  key={row.lineNumber}
+                  className="flex items-center justify-between py-2"
+                  style={{ borderColor: 'var(--m-border)' }}
+                >
                   <span>
                     {formatDateBr(row.transactionDate)} — {row.description}
                   </span>
                   <span
                     className={
                       row.type === 'income'
-                        ? 'font-medium text-emerald-600 dark:text-emerald-400'
-                        : 'font-medium text-rose-600 dark:text-rose-400'
+                        ? 'font-semibold text-[var(--app-income)]'
+                        : 'font-semibold text-[var(--app-expense)]'
                     }
                   >
-                    {row.type === 'income' ? '+' : '-'}
-                    {formatCents(row.amountCents)}
+                    <MoneyValue
+                      cents={row.type === 'income' ? row.amountCents : -row.amountCents}
+                      signed
+                    />
                   </span>
                 </div>
               ))}

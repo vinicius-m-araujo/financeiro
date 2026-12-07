@@ -4,6 +4,9 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ## [Unreleased]
 
+### Alterado
+- Redesign completo da interface inspirado no Monetis (`Stone Green Fintech`): sidebar fixa no desktop + bottom navigation no mobile, tema claro/escuro com tokens CSS, tipografia `Sora` + `DM Sans` com `tabular-nums`, modo de privacidade (`••••••`), quick actions, skeletons de carregamento, toast de sincronização e gráfico de fluxo de 6 meses em HTML/Tailwind sem SVG pesado.
+
 ## [0.2.0] - 2026-12-07
 
 ### Adicionado
