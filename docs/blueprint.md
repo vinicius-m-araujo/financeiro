@@ -57,9 +57,9 @@ financeiro/
 
 ## 4. Roadmap de Implementação
 
-1. **Fase 0 (Scaffold — atual)**: Monorepo TypeScript, Docker container único, SQLite + Drizzle schema completo, seed de categorias e shell web com dark/light mode conectado à API.
-2. **Fase 1 (Núcleo Mensal)**: CRUD de Lançamentos (Entradas/Saídas), status Pago/Pendente, Categorias e Contas opcionais, resumo Realizado vs Projetado.
-3. **Fase 2 (Cartões & Parcelas)**: Cadastro de cartões (fechamento/vencimento), cálculo automático de fatura, criação/edição de compras parceladas e visão de fatura por cartão.
-4. **Fase 3 (Recorrências & Projeção 6–12 meses)**: Motor de recorrências mensais/anuais + página e gráfico de projeção futura.
-5. **Fase 4 (Planos de Futuras Compras & Simulador)**: Cadastro de planos, toggle de simulação na projeção de 6–12 meses e conversão para compra real.
-6. **Fase 5 (Importação CSV & Backup)**: Wizard de importação de CSV (mapeamento de colunas/pré-visualização) e download/restauração de backup SQLite.
+1. **Fase 0 (Scaffold — concluída)**: Monorepo TypeScript, Docker container único, SQLite + Drizzle schema completo, seed de categorias e shell web com dark/light mode conectado à API.
+2. **Fase 1 (Núcleo Mensal — concluída)**: CRUD de Lançamentos (Entradas/Saídas), status Pago/Pendente, Categorias e Contas opcionais, resumo Realizado vs Projetado.
+3. **Fase 2 (Cartões & Parcelas — concluída)**: Cadastro de cartões (fechamento/vencimento), cálculo automático de fatura, criação/edição de compras parceladas e visão de fatura por cartão.
+4. **Fase 3 (Recorrências & Projeção 6–12 meses — concluída)**: Motor de recorrências mensais/anuais + página e comparativo leve (HTML/Tailwind, sem SVG pesado) de projeção futura.
+5. **Fase 4 (Planos de Futuras Compras & Simulador — concluída)**: Cadastro de planos, toggle de simulação na projeção de 6–12 meses e conversão para compra real.
+6. **Fase 5 (Importação CSV & Backup — concluída)**: Importação CSV com pré-visualização, exportação mensal CSV e download de backup consistente do SQLite.
