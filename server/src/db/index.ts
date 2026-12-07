@@ -1,0 +1,115 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { env } from '../env.js';
+import * as schema from './schema.js';
+
+fs.mkdirSync(path.dirname(env.databasePath), { recursive: true });
+
+export const sqlite = new Database(env.databasePath);
+sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('foreign_keys = ON');
+
+export const db = drizzle(sqlite, { schema });
+
+export function initializeDatabase(): void {
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'expense',
+      color TEXT NOT NULL DEFAULT '#64748b',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS accounts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'checking',
+      color TEXT NOT NULL DEFAULT '#0ea5e9',
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS credit_cards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      closing_day INTEGER NOT NULL,
+      due_day INTEGER NOT NULL,
+      limit_cents INTEGER,
+      color TEXT NOT NULL DEFAULT '#8b5cf6',
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS installment_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      description TEXT NOT NULL,
+      total_amount_cents INTEGER NOT NULL,
+      installment_count INTEGER NOT NULL,
+      credit_card_id INTEGER REFERENCES credit_cards(id) ON DELETE SET NULL,
+      category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+      purchase_date TEXT NOT NULL,
+      first_competence_month TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS recurring_rules (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      description TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      frequency TEXT NOT NULL DEFAULT 'monthly',
+      day_of_month INTEGER NOT NULL DEFAULT 1,
+      category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+      account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+      credit_card_id INTEGER REFERENCES credit_cards(id) ON DELETE SET NULL,
+      start_month TEXT NOT NULL,
+      end_month TEXT,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      description TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      transaction_date TEXT NOT NULL,
+      competence_month TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'paid',
+      category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+      account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+      credit_card_id INTEGER REFERENCES credit_cards(id) ON DELETE SET NULL,
+      installment_group_id INTEGER REFERENCES installment_groups(id) ON DELETE CASCADE,
+      installment_number INTEGER,
+      recurring_rule_id INTEGER REFERENCES recurring_rules(id) ON DELETE SET NULL,
+      source TEXT NOT NULL DEFAULT 'manual',
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_transactions_competence_month
+      ON transactions (competence_month);
+
+    CREATE INDEX IF NOT EXISTS idx_transactions_credit_card
+      ON transactions (credit_card_id, competence_month);
+
+    CREATE TABLE IF NOT EXISTS purchase_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      estimated_amount_cents INTEGER NOT NULL,
+      installment_count INTEGER NOT NULL DEFAULT 1,
+      credit_card_id INTEGER REFERENCES credit_cards(id) ON DELETE SET NULL,
+      category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+      planned_start_month TEXT NOT NULL,
+      priority TEXT NOT NULL DEFAULT 'medium',
+      is_simulated INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL DEFAULT 'planned',
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
+  `);
+}

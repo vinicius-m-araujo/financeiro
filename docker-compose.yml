@@ -1,0 +1,15 @@
+services:
+  financeiro:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: financeiro-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - DATABASE_PATH=/app/data/financeiro.db
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
