@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchAccounts } from '../api/accounts';
 import { fetchCategories } from '../api/categories';
+import { fetchCreditCards } from '../api/credit-cards';
+import { fetchInstallmentGroups, type InstallmentGroup } from '../api/installments';
 import { fetchHealth, fetchOverview } from '../api/overview';
 import { fetchTransactions } from '../api/transactions';
 import type {
   Account,
   Category,
+  CreditCard,
   HealthResponse,
   OverviewResponse,
   Transaction,
@@ -17,6 +20,8 @@ export function useMonthlyData(month: string) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [cards, setCards] = useState<CreditCard[]>([]);
+  const [installmentGroups, setInstallmentGroups] = useState<InstallmentGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,18 +29,23 @@ export function useMonthlyData(month: string) {
     setLoading(true);
     setError(null);
     try {
-      const [healthData, overviewData, txData, catData, accData] = await Promise.all([
-        fetchHealth(),
-        fetchOverview(month),
-        fetchTransactions({ month }),
-        fetchCategories(),
-        fetchAccounts(),
-      ]);
+      const [healthData, overviewData, txData, catData, accData, cardData, instData] =
+        await Promise.all([
+          fetchHealth(),
+          fetchOverview(month),
+          fetchTransactions({ month }),
+          fetchCategories(),
+          fetchAccounts(),
+          fetchCreditCards(),
+          fetchInstallmentGroups(),
+        ]);
       setHealth(healthData);
       setOverview(overviewData);
       setTransactions(txData);
       setCategories(catData);
       setAccounts(accData);
+      setCards(cardData);
+      setInstallmentGroups(instData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível carregar os dados.');
     } finally {
@@ -53,6 +63,8 @@ export function useMonthlyData(month: string) {
     transactions,
     categories,
     accounts,
+    cards,
+    installmentGroups,
     loading,
     error,
     reload,

@@ -20,6 +20,7 @@ import {
   type SaveTransactionPayload,
 } from './api/transactions';
 import type { Transaction } from './api/types';
+import { CardsTab } from './features/cards/CardsTab';
 import { CategoriesTab } from './features/categories/CategoriesTab';
 import { OverviewTab } from './features/overview/OverviewTab';
 import { TransactionFormModal } from './features/transactions/TransactionFormModal';
@@ -48,7 +49,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-  const { health, overview, transactions, categories, accounts, error, reload } =
+  const { health, overview, transactions, categories, accounts, cards, installmentGroups, error, reload } =
     useMonthlyData(month);
 
   useEffect(() => {
@@ -165,7 +166,7 @@ export default function App() {
             overview={overview}
             transactions={transactions}
             categories={categories}
-            cards={[]}
+            cards={cards}
             onNewTransaction={() => {
               setEditingTx(null);
               setModalOpen(true);
@@ -180,7 +181,7 @@ export default function App() {
             transactions={transactions}
             categories={categories}
             accounts={accounts}
-            cards={[]}
+            cards={cards}
             onNew={() => {
               setEditingTx(null);
               setModalOpen(true);
@@ -194,11 +195,21 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'cards' && (
+          <CardsTab
+            month={month}
+            cards={cards}
+            categories={categories}
+            installmentGroups={installmentGroups}
+            onRefresh={reload}
+          />
+        )}
+
         {activeTab === 'categories' && (
           <CategoriesTab categories={categories} accounts={accounts} onRefresh={reload} />
         )}
 
-        {(activeTab === 'cards' || activeTab === 'plans' || activeTab === 'projection') && (
+        {(activeTab === 'plans' || activeTab === 'projection') && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             Módulo em implementação nas próximas etapas.
           </div>
@@ -211,7 +222,7 @@ export default function App() {
         editing={editingTx}
         categories={categories}
         accounts={accounts}
-        cards={[]}
+        cards={cards}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveTransaction}
       />

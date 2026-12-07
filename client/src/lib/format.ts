@@ -75,3 +75,11 @@ export function todayDateKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
+
+export function previewInvoiceMonth(purchaseDate: string, closingDay: number | null): string {
+  const monthKey = purchaseDate.slice(0, 7);
+  if (!closingDay) return monthKey;
+  const day = Number(purchaseDate.slice(8, 10));
+  if (!day) return monthKey;
+  return day < closingDay ? monthKey : shiftMonth(monthKey, 1);
+}

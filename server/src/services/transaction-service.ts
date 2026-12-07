@@ -1,9 +1,11 @@
+import { calculateInvoiceMonth } from '../domain/credit-card.js';
 import { assertDateKey, assertMonthKey, monthKeyFromDate } from '../domain/dates.js';
 import { NotFoundError, ValidationError } from '../domain/errors.js';
 import { assertPositiveCents } from '../domain/money.js';
 import type { TransactionRecord, TransactionStatus, TransactionType } from '../domain/types.js';
 import type { AccountReader } from '../repositories/ports/account-repository.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
+import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type {
   TransactionFilter,
   TransactionRepository,
@@ -28,6 +30,7 @@ export class TransactionService {
     private readonly repo: TransactionRepository,
     private readonly categoryReader: CategoryReader,
     private readonly accountReader: AccountReader,
+    private readonly cardReader?: CreditCardReader,
   ) {}
 
   list(filter: TransactionFilter): TransactionRecord[] {
@@ -44,10 +47,6 @@ export class TransactionService {
     assertPositiveCents(input.amountCents, 'amountCents');
     assertDateKey(input.transactionDate, 'transactionDate');
 
-    const competenceMonth = input.competenceMonth
-      ? assertMonthKey(input.competenceMonth, 'competenceMonth')
-      : monthKeyFromDate(input.transactionDate);
-
     const categoryId = input.categoryId ?? null;
     if (categoryId !== null && !this.categoryReader.findById(categoryId)) {
       throw new NotFoundError('Categoria informada não encontrada.');
@@ -58,6 +57,22 @@ export class TransactionService {
       throw new NotFoundError('Conta informada não encontrada.');
     }
 
+    const creditCardId = input.creditCardId ?? null;
+    let cardClosingDay: number | null = null;
+    if (creditCardId !== null && this.cardReader) {
+      const card = this.cardReader.findById(creditCardId);
+      if (!card) {
+        throw new NotFoundError('Cartão informado não encontrado.');
+      }
+      cardClosingDay = card.closingDay;
+    }
+
+    const competenceMonth = input.competenceMonth
+      ? assertMonthKey(input.competenceMonth, 'competenceMonth')
+      : cardClosingDay !== null
+        ? calculateInvoiceMonth(input.transactionDate, cardClosingDay)
+        : monthKeyFromDate(input.transactionDate);
+
     return this.repo.create({
       description,
       type: input.type,
@@ -67,7 +82,7 @@ export class TransactionService {
       status: input.status,
       categoryId,
       accountId,
-      creditCardId: input.creditCardId ?? null,
+      creditCardId,
       source: 'manual',
       notes: input.notes?.trim() || null,
     });
@@ -111,7 +126,12 @@ export class TransactionService {
       }
       patch.accountId = input.accountId;
     }
-    if (input.creditCardId !== undefined) patch.creditCardId = input.creditCardId;
+    if (input.creditCardId !== undefined) {
+      if (input.creditCardId !== null && this.cardReader && !this.cardReader.findById(input.creditCardId)) {
+        throw new NotFoundError('Cartão informado não encontrado.');
+      }
+      patch.creditCardId = input.creditCardId;
+    }
     if (input.notes !== undefined) patch.notes = input.notes?.trim() || null;
 
     const updated = this.repo.update(id, patch);

@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Fase 2 (Cartões & Parcelas)**: cadastro de múltiplos cartões com dia de fechamento e vencimento, cálculo automático da fatura (com override manual), compra parcelada atômica em centavos e pagamento rápido de fatura.
 - **Fase 1 (Núcleo Mensal)**: CRUD completo de lançamentos (entradas/saídas, status pago/pendente, competência editável), categorias personalizadas e contas opcionais.
 - Resumo mensal com comparação **Realizado vs Projetado** e distribuição de despesas por categoria em barras leves (HTML/Tailwind).
 - Camadas `domain/`, `repositories/ports`, `repositories/sqlite`, `services/` e `container.ts` no backend, além de `api/`, `hooks/`, `components/` e `features/` no frontend.
