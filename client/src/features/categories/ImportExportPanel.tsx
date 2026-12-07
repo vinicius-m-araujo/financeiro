@@ -142,7 +142,24 @@ export function ImportExportPanel({
       )}
 
       <div className="mt-4 space-y-3">
+        <div
+          className="rounded-xl border px-3.5 py-2.5 text-xs text-[var(--m-text-secondary)]"
+          style={{
+            borderColor: 'var(--m-border)',
+            backgroundColor: 'var(--m-surface-card-hover)',
+          }}
+        >
+          Formato esperado: colunas <strong>Data;Descricao;Valor</strong> (datas em{' '}
+          <code>DD/MM/AAAA</code> ou <code>AAAA-MM-DD</code>; valores negativos para saídas e
+          positivos para entradas).
+        </div>
+
         <div className="flex flex-wrap items-center gap-3">
+          <a href="/api/import-export/csv/template" className="m-btn-secondary">
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Baixar modelo (.csv)
+          </a>
+
           <label className="m-btn-secondary cursor-pointer">
             <Upload className="h-4 w-4" aria-hidden="true" />
             Selecionar arquivo .csv

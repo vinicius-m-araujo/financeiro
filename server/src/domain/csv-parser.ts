@@ -209,3 +209,14 @@ export function serializeTransactionsToCsv(
 
   return `\uFEFF${[header, ...lines].join('\n')}\n`;
 }
+
+export function generateCsvTemplate(): string {
+  const lines = [
+    'Data;Descricao;Valor',
+    '05/12/2026;Salario mensal;5.000,00',
+    '07/12/2026;Supermercado;-320,50',
+    '10/12/2026;Internet fibra;-119,90',
+    '15/12/2026;Restaurante;-85,00',
+  ];
+  return `\uFEFF${lines.join('\n')}\n`;
+}

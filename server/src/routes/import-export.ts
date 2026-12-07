@@ -39,6 +39,17 @@ export function createImportExportRouter(service: ImportExportService): Hono {
     return c.json(service.importCsv(body), 201);
   });
 
+  router.get('/csv/template', (_c) => {
+    const { filename, content } = service.getCsvTemplate();
+    return new Response(content, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    });
+  });
+
   router.get('/csv/export', (c) => {
     const month = c.req.query('month');
     const { filename, content } = service.exportMonthCsv(month);

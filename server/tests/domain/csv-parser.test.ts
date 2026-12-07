@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GenericBrazilianCsvParser } from '../../src/domain/csv-parser.js';
+import { GenericBrazilianCsvParser, generateCsvTemplate } from '../../src/domain/csv-parser.js';
 
 describe('GenericBrazilianCsvParser', () => {
   it('interpreta CSV brasileiro com ponto e vírgula, datas DD/MM/YYYY e valores em R$', () => {
@@ -44,5 +44,18 @@ describe('GenericBrazilianCsvParser', () => {
     assert.equal(result.rows.length, 1);
     assert.equal(result.rows[0].type, 'expense');
     assert.equal(result.rows[0].amountCents, 8950);
+  });
+
+  it('gera modelo de planilha CSV válido e compatível com o parser', () => {
+    const parser = new GenericBrazilianCsvParser();
+    const template = generateCsvTemplate();
+    const result = parser.parse(template);
+
+    assert.equal(result.errors.length, 0);
+    assert.equal(result.rows.length, 4);
+    assert.equal(result.rows[0].type, 'income');
+    assert.equal(result.rows[0].amountCents, 500000);
+    assert.equal(result.rows[1].type, 'expense');
+    assert.equal(result.rows[1].amountCents, 32050);
   });
 });

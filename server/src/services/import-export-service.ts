@@ -4,6 +4,7 @@ import {
   type CsvColumnMapping,
   type CsvParseResult,
   type CsvStatementParser,
+  generateCsvTemplate,
   serializeTransactionsToCsv,
 } from '../domain/csv-parser.js';
 import { assertMonthKey, monthKeyFromDate } from '../domain/dates.js';
@@ -112,6 +113,13 @@ export class ImportExportService {
     return {
       filename: `financeiro-${month}.csv`,
       content: serializeTransactionsToCsv(items, categories),
+    };
+  }
+
+  getCsvTemplate(): { filename: string; content: string } {
+    return {
+      filename: 'modelo-importacao-financeiro.csv',
+      content: generateCsvTemplate(),
     };
   }
 
