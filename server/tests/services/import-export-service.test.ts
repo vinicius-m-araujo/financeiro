@@ -48,6 +48,7 @@ class FakeTxRepo implements TransactionRepository {
   update = (_id: number, _u: UpdateTransactionInput) => null;
   updateStatus = (_id: number, _s: TransactionStatus) => null;
   markCardInvoicePaid = () => 0;
+  updatePendingByRecurringRule = () => 0;
   deletePendingByRecurringRule = () => 0;
   delete = () => false;
 }

@@ -121,6 +121,17 @@ export class RecurrenceService implements MonthRecurrenceEnsurer {
     if (!updated) {
       throw new NotFoundError('Regra recorrente não encontrada.');
     }
+
+    this.transactionRepo.updatePendingByRecurringRule(id, updated.startMonth, {
+      description: updated.description,
+      type: updated.type,
+      amountCents: updated.amountCents,
+      dayOfMonth: updated.dayOfMonth,
+      categoryId: updated.categoryId,
+      accountId: updated.accountId,
+      creditCardId: updated.creditCardId,
+    });
+
     return updated;
   }
 

@@ -17,7 +17,9 @@ const createTransactionSchema = z.object({
   notes: z.string().nullable().optional(),
 });
 
-const updateTransactionSchema = createTransactionSchema.partial();
+const updateTransactionSchema = createTransactionSchema.partial().extend({
+  applyToFuture: z.boolean().optional(),
+});
 
 const updateStatusSchema = z.object({
   status: z.enum(['pending', 'paid']),

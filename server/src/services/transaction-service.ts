@@ -8,7 +8,9 @@ import type { CategoryReader } from '../repositories/ports/category-repository.j
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type {
   MonthRecurrenceEnsurer,
+  RecurrenceRuleUpdater,
   RecurrenceSkipRecorder,
+  UpdateRecurrenceInput,
 } from '../repositories/ports/recurrence-repository.js';
 import type {
   TransactionFilter,
@@ -37,6 +39,7 @@ export class TransactionService {
     private readonly cardReader?: CreditCardReader,
     private readonly monthEnsurer?: MonthRecurrenceEnsurer,
     private readonly skipRecorder?: RecurrenceSkipRecorder,
+    private readonly ruleUpdater?: RecurrenceRuleUpdater,
   ) {}
 
   list(filter: TransactionFilter): TransactionRecord[] {
@@ -95,7 +98,7 @@ export class TransactionService {
     });
   }
 
-  update(id: number, input: UpdateTransactionInput): TransactionRecord {
+  update(id: number, input: UpdateTransactionInput & { applyToFuture?: boolean }): TransactionRecord {
     const existing = this.repo.findById(id);
     if (!existing) {
       throw new NotFoundError('Lançamento não encontrado.');
@@ -145,6 +148,31 @@ export class TransactionService {
     if (!updated) {
       throw new NotFoundError('Lançamento não encontrado.');
     }
+
+    const shouldPropagate =
+      existing.recurringRuleId !== null && (input.applyToFuture ?? true);
+    if (shouldPropagate && existing.recurringRuleId !== null) {
+      const rulePatch: UpdateRecurrenceInput = {};
+      if (patch.description !== undefined) rulePatch.description = patch.description;
+      if (patch.type !== undefined) rulePatch.type = patch.type;
+      if (patch.amountCents !== undefined) rulePatch.amountCents = patch.amountCents;
+      if (patch.categoryId !== undefined) rulePatch.categoryId = patch.categoryId;
+      if (patch.accountId !== undefined) rulePatch.accountId = patch.accountId;
+      if (patch.creditCardId !== undefined) rulePatch.creditCardId = patch.creditCardId;
+      if (patch.transactionDate !== undefined) {
+        rulePatch.dayOfMonth = Number(patch.transactionDate.slice(8, 10)) || 1;
+      }
+
+      if (Object.keys(rulePatch).length > 0) {
+        this.ruleUpdater?.update(existing.recurringRuleId, rulePatch);
+        this.repo.updatePendingByRecurringRule(
+          existing.recurringRuleId,
+          existing.competenceMonth,
+          rulePatch,
+        );
+      }
+    }
+
     return updated;
   }
 

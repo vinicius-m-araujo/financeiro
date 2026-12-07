@@ -51,12 +51,27 @@ export interface TransactionReader {
   findByRecurringRuleAndMonth(recurringRuleId: number, competenceMonth: string): TransactionRecord | null;
 }
 
+export interface PropagateRecurringTransactionInput {
+  description?: string;
+  type?: TransactionType;
+  amountCents?: number;
+  dayOfMonth?: number;
+  categoryId?: number | null;
+  accountId?: number | null;
+  creditCardId?: number | null;
+}
+
 export interface TransactionWriter {
   create(input: CreateTransactionInput): TransactionRecord;
   createMany(inputs: CreateTransactionInput[]): TransactionRecord[];
   update(id: number, input: UpdateTransactionInput): TransactionRecord | null;
   updateStatus(id: number, status: TransactionStatus): TransactionRecord | null;
   markCardInvoicePaid(creditCardId: number, competenceMonth: string): number;
+  updatePendingByRecurringRule(
+    recurringRuleId: number,
+    fromMonth: string,
+    input: PropagateRecurringTransactionInput,
+  ): number;
   deletePendingByRecurringRule(recurringRuleId: number): number;
   delete(id: number): boolean;
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { buildDateInMonth } from '../../src/domain/dates.js';
 import type {
   RecurringRuleRecord,
   TransactionRecord,
@@ -15,6 +16,7 @@ import type {
 } from '../../src/repositories/ports/recurrence-repository.js';
 import type {
   CreateTransactionInput,
+  PropagateRecurringTransactionInput,
   TransactionFilter,
   TransactionRepository,
   UpdateTransactionInput,
@@ -83,9 +85,42 @@ class FakeTxRepo implements TransactionRepository {
     return t;
   }
   createMany = (inputs: CreateTransactionInput[]) => inputs.map((i) => this.create(i));
-  update = (_id: number, _input: UpdateTransactionInput) => null;
-  updateStatus = (_id: number, _s: TransactionStatus) => null;
+  update(id: number, input: UpdateTransactionInput): TransactionRecord | null {
+    const idx = this.items.findIndex((i) => i.id === id);
+    if (idx === -1) return null;
+    this.items[idx] = { ...this.items[idx], ...input };
+    return this.items[idx];
+  }
+  updateStatus(id: number, status: TransactionStatus): TransactionRecord | null {
+    return this.update(id, { status });
+  }
   markCardInvoicePaid = () => 0;
+  updatePendingByRecurringRule(
+    recurringRuleId: number,
+    fromMonth: string,
+    input: PropagateRecurringTransactionInput,
+  ): number {
+    let changed = 0;
+    for (const item of this.items) {
+      if (
+        item.recurringRuleId === recurringRuleId &&
+        item.status === 'pending' &&
+        item.competenceMonth >= fromMonth
+      ) {
+        if (input.description !== undefined) item.description = input.description;
+        if (input.type !== undefined) item.type = input.type;
+        if (input.amountCents !== undefined) item.amountCents = input.amountCents;
+        if (input.categoryId !== undefined) item.categoryId = input.categoryId;
+        if (input.accountId !== undefined) item.accountId = input.accountId;
+        if (input.creditCardId !== undefined) item.creditCardId = input.creditCardId;
+        if (input.dayOfMonth !== undefined) {
+          item.transactionDate = buildDateInMonth(item.competenceMonth, input.dayOfMonth);
+        }
+        changed += 1;
+      }
+    }
+    return changed;
+  }
   deletePendingByRecurringRule(recurringRuleId: number): number {
     let removed = 0;
     for (let i = this.items.length - 1; i >= 0; i -= 1) {
@@ -126,6 +161,7 @@ describe('RecurrenceService', () => {
       emptyCardReader,
       recService,
       ruleRepo,
+      ruleRepo,
     );
 
     recService.create({
@@ -155,6 +191,53 @@ describe('RecurrenceService', () => {
     assert.equal(txService.list({ month: '2027-02' }).length, 1);
   });
 
+  it('propaga correção de valor de um lançamento recorrente para a regra e meses pendentes seguintes', () => {
+    const ruleRepo = new FakeRecurrenceRepo();
+    const txRepo = new FakeTxRepo();
+    const recService = new RecurrenceService(
+      ruleRepo,
+      txRepo,
+      emptyCatReader,
+      emptyAccReader,
+      emptyCardReader,
+    );
+    const txService = new TransactionService(
+      txRepo,
+      emptyCatReader,
+      emptyAccReader,
+      emptyCardReader,
+      recService,
+      ruleRepo,
+      ruleRepo,
+    );
+
+    const rule = recService.create({
+      description: 'Aluguel',
+      type: 'expense',
+      amountCents: 100000,
+      frequency: 'monthly',
+      dayOfMonth: 5,
+      startMonth: '2027-01',
+    });
+
+    // Usuário abriu fevereiro e março antes de perceber o erro no valor de janeiro
+    const janItems = txService.list({ month: '2027-01' });
+    txService.list({ month: '2027-02' });
+    txService.list({ month: '2027-03' });
+
+    // Corrige o lançamento de janeiro para R$ 1.850,00 no dia 10
+    txService.update(janItems[0].id, {
+      amountCents: 185000,
+      transactionDate: '2027-01-10',
+    });
+
+    assert.equal(ruleRepo.findById(rule.id)?.amountCents, 185000);
+    assert.equal(ruleRepo.findById(rule.id)?.dayOfMonth, 10);
+    assert.equal(txService.list({ month: '2027-02' })[0].amountCents, 185000);
+    assert.equal(txService.list({ month: '2027-02' })[0].transactionDate, '2027-02-10');
+    assert.equal(txService.list({ month: '2027-03' })[0].amountCents, 185000);
+  });
+
   it('materializa recorrências do mês de forma idempotente', () => {
     const ruleRepo = new FakeRecurrenceRepo();
     const txRepo = new FakeTxRepo();
@@ -175,7 +258,6 @@ describe('RecurrenceService', () => {
       startMonth: '2026-12',
     });
 
-    // startMonth já foi materializado na criação; próxima chamada é idempotente
     const second = service.materializeForMonth('2026-12');
     assert.equal(second.created.length, 0);
     assert.equal(txRepo.items.length, 1);

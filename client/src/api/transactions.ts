@@ -21,6 +21,7 @@ export interface SaveTransactionPayload {
   accountId?: number | null;
   creditCardId?: number | null;
   notes?: string | null;
+  applyToFuture?: boolean;
 }
 
 export async function fetchTransactions(query: TransactionQuery): Promise<Transaction[]> {

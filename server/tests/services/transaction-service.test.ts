@@ -105,6 +105,8 @@ class InMemoryTransactionRepo implements TransactionRepository {
     return changed;
   }
 
+  updatePendingByRecurringRule = () => 0;
+
   deletePendingByRecurringRule(recurringRuleId: number): number {
     let removed = 0;
     for (let i = this.items.length - 1; i >= 0; i -= 1) {

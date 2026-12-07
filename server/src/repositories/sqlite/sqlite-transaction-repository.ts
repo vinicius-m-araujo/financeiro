@@ -2,9 +2,11 @@ import { and, desc, eq, gte, lte, type SQL } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { installmentGroups, transactions } from '../../db/schema.js';
 import type * as schema from '../../db/schema.js';
+import { buildDateInMonth } from '../../domain/dates.js';
 import type { TransactionRecord, TransactionStatus } from '../../domain/types.js';
 import type {
   CreateTransactionInput,
+  PropagateRecurringTransactionInput,
   TransactionFilter,
   TransactionRepository,
   UpdateTransactionInput,
@@ -162,6 +164,56 @@ export class SqliteTransactionRepository implements TransactionRepository {
       )
       .run();
     return result.changes;
+  }
+
+  updatePendingByRecurringRule(
+    recurringRuleId: number,
+    fromMonth: string,
+    input: PropagateRecurringTransactionInput,
+  ): number {
+    const rows = this.db
+      .select({
+        id: transactions.id,
+        competenceMonth: transactions.competenceMonth,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.recurringRuleId, recurringRuleId),
+          eq(transactions.status, 'pending'),
+          gte(transactions.competenceMonth, fromMonth),
+        ),
+      )
+      .all();
+
+    if (rows.length === 0) return 0;
+
+    return this.db.transaction((tx) => {
+      let updatedCount = 0;
+      const sharedPatch: UpdateTransactionInput = {};
+      if (input.description !== undefined) sharedPatch.description = input.description;
+      if (input.type !== undefined) sharedPatch.type = input.type;
+      if (input.amountCents !== undefined) sharedPatch.amountCents = input.amountCents;
+      if (input.categoryId !== undefined) sharedPatch.categoryId = input.categoryId;
+      if (input.accountId !== undefined) sharedPatch.accountId = input.accountId;
+      if (input.creditCardId !== undefined) sharedPatch.creditCardId = input.creditCardId;
+
+      for (const row of rows) {
+        const rowPatch: UpdateTransactionInput = { ...sharedPatch };
+        if (input.dayOfMonth !== undefined) {
+          rowPatch.transactionDate = buildDateInMonth(row.competenceMonth, input.dayOfMonth);
+        }
+        if (Object.keys(rowPatch).length === 0) continue;
+        const res = tx
+          .update(transactions)
+          .set(rowPatch)
+          .where(eq(transactions.id, row.id))
+          .run();
+        updatedCount += res.changes;
+      }
+
+      return updatedCount;
+    });
   }
 
   deletePendingByRecurringRule(recurringRuleId: number): number {

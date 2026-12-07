@@ -44,9 +44,12 @@ export interface RecurrenceSkipRecorder {
   markSkipped(ruleId: number, month: string): void;
 }
 
-export interface RecurrenceRepository extends RecurrenceReader, RecurrenceSkipRecorder {
-  create(input: CreateRecurrenceInput): RecurringRuleRecord;
+export interface RecurrenceRuleUpdater {
   update(id: number, input: UpdateRecurrenceInput): RecurringRuleRecord | null;
+}
+
+export interface RecurrenceRepository extends RecurrenceReader, RecurrenceSkipRecorder, RecurrenceRuleUpdater {
+  create(input: CreateRecurrenceInput): RecurringRuleRecord;
   delete(id: number): boolean;
   listSkippedRuleIdsForMonth(month: string): number[];
 }

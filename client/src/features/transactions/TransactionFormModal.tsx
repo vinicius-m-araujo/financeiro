@@ -83,6 +83,7 @@ export function TransactionFormModal({
   // Recorrência
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
   const [endMonth, setEndMonth] = useState('');
+  const [applyToFuture, setApplyToFuture] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,6 +103,7 @@ export function TransactionFormModal({
       setAccountId(editing.accountId ? String(editing.accountId) : '');
       setCreditCardId(editing.creditCardId ? String(editing.creditCardId) : '');
       setNotes(editing.notes ?? '');
+      setApplyToFuture(true);
     } else {
       setDescription('');
       setType(presetType);
@@ -201,6 +203,7 @@ export function TransactionFormModal({
             accountId: accountId ? Number(accountId) : null,
             creditCardId: creditCardId ? Number(creditCardId) : null,
             notes: notes.trim() || null,
+            ...(editing && editing.recurringRuleId !== null ? { applyToFuture } : {}),
           },
           editing?.id,
         );
@@ -552,6 +555,28 @@ export function TransactionFormModal({
               Será lançado em <strong>{competenceMonth}</strong> e aparecerá automaticamente ao
               avançar para os próximos meses.
             </p>
+          </div>
+        )}
+
+        {editing && editing.recurringRuleId !== null && (
+          <div className="rounded-xl border border-[var(--m-primary)]/30 bg-[var(--m-primary)]/5 p-3">
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs">
+              <input
+                type="checkbox"
+                checked={applyToFuture}
+                onChange={(e) => setApplyToFuture(e.target.checked)}
+                className="mt-0.5 rounded border-[var(--m-border)]"
+              />
+              <div>
+                <span className="font-semibold text-[var(--m-text)]">
+                  Aplicar alterações também aos próximos meses pendentes
+                </span>
+                <p className="mt-0.5 text-[11px] text-[var(--m-text-secondary)]">
+                  Atualiza o modelo da recorrência e todos os lançamentos futuros ainda em aberto a
+                  partir de <strong>{competenceMonth}</strong> (meses já pagos não são alterados).
+                </p>
+              </div>
+            </label>
           </div>
         )}
 
