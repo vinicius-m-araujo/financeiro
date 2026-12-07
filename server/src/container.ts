@@ -1,12 +1,12 @@
 import { Hono } from 'hono';
 import { db, sqlite } from './db/index.js';
 import { systemClock } from './domain/clock.js';
-import type { PurchasePlanReader } from './repositories/ports/purchase-plan-repository.js';
 import { SqliteAccountRepository } from './repositories/sqlite/sqlite-account-repository.js';
 import { SqliteCategoryRepository } from './repositories/sqlite/sqlite-category-repository.js';
 import { SqliteCreditCardRepository } from './repositories/sqlite/sqlite-credit-card-repository.js';
 import { SqliteInstallmentRepository } from './repositories/sqlite/sqlite-installment-repository.js';
 import { SqliteOverviewMetricsReader } from './repositories/sqlite/sqlite-overview-counts.js';
+import { SqlitePurchasePlanRepository } from './repositories/sqlite/sqlite-purchase-plan-repository.js';
 import { SqliteRecurrenceRepository } from './repositories/sqlite/sqlite-recurrence-repository.js';
 import { SqliteTransactionRepository } from './repositories/sqlite/sqlite-transaction-repository.js';
 import { createAccountsRouter } from './routes/accounts.js';
@@ -16,6 +16,7 @@ import { handleAppError } from './routes/error-handler.js';
 import { createHealthRouter } from './routes/health.js';
 import { createInstallmentsRouter } from './routes/installments.js';
 import { createProjectionRouter } from './routes/projection.js';
+import { createPurchasePlansRouter } from './routes/purchase-plans.js';
 import { createRecurrencesRouter } from './routes/recurrences.js';
 import { createTransactionsRouter } from './routes/transactions.js';
 import { AccountService } from './services/account-service.js';
@@ -24,13 +25,9 @@ import { CreditCardService } from './services/credit-card-service.js';
 import { InstallmentService } from './services/installment-service.js';
 import { OverviewService } from './services/overview-service.js';
 import { ProjectionService } from './services/projection-service.js';
+import { PurchasePlanService } from './services/purchase-plan-service.js';
 import { RecurrenceService } from './services/recurrence-service.js';
 import { TransactionService } from './services/transaction-service.js';
-
-const emptyPurchasePlanReader: PurchasePlanReader = {
-  list: () => [],
-  findById: () => null,
-};
 
 export function createApiApp(): Hono {
   const categoryRepo = new SqliteCategoryRepository(db);
@@ -38,6 +35,7 @@ export function createApiApp(): Hono {
   const creditCardRepo = new SqliteCreditCardRepository(db);
   const installmentRepo = new SqliteInstallmentRepository(db);
   const recurrenceRepo = new SqliteRecurrenceRepository(db);
+  const purchasePlanRepo = new SqlitePurchasePlanRepository(db);
   const transactionRepo = new SqliteTransactionRepository(db);
   const overviewMetrics = new SqliteOverviewMetricsReader(db);
 
@@ -45,6 +43,14 @@ export function createApiApp(): Hono {
   const accountService = new AccountService(accountRepo);
   const creditCardService = new CreditCardService(creditCardRepo, transactionRepo);
   const installmentService = new InstallmentService(installmentRepo, creditCardRepo, categoryRepo);
+  const purchasePlanService = new PurchasePlanService(
+    purchasePlanRepo,
+    categoryRepo,
+    creditCardRepo,
+    transactionRepo,
+    installmentService,
+    systemClock,
+  );
   const recurrenceService = new RecurrenceService(
     recurrenceRepo,
     transactionRepo,
@@ -55,7 +61,7 @@ export function createApiApp(): Hono {
   const projectionService = new ProjectionService(
     transactionRepo,
     recurrenceRepo,
-    emptyPurchasePlanReader,
+    purchasePlanRepo,
     systemClock,
   );
   const transactionService = new TransactionService(
@@ -86,6 +92,7 @@ export function createApiApp(): Hono {
   api.route('/installments', createInstallmentsRouter(installmentService));
   api.route('/recurrences', createRecurrencesRouter(recurrenceService, systemClock));
   api.route('/projection', createProjectionRouter(projectionService));
+  api.route('/purchase-plans', createPurchasePlansRouter(purchasePlanService));
   api.route('/transactions', createTransactionsRouter(transactionService, systemClock));
 
   return api;

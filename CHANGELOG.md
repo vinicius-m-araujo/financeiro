@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Fase 4 (Planos de Futuras Compras & Simulador)**: cadastro de desejos/planos com prioridade, toggle de simulação na projeção 6–12m e conversão atômica em lançamento ou parcelamento real.
 - **Fase 3 (Recorrências & Projeção 6–12m)**: regras recorrentes mensais/anuais com materialização idempotente no mês e painel de projeção de 6 ou 12 meses com comparativo leve em HTML/Tailwind CSS (sem SVG pesado).
 - **Fase 2 (Cartões & Parcelas)**: cadastro de múltiplos cartões com dia de fechamento e vencimento, cálculo automático da fatura (com override manual), compra parcelada atômica em centavos e pagamento rápido de fatura.
 - **Fase 1 (Núcleo Mensal)**: CRUD completo de lançamentos (entradas/saídas, status pago/pendente, competência editável), categorias personalizadas e contas opcionais.
