@@ -1,0 +1,65 @@
+# Blueprint Day 0 — Controle Financeiro Pessoal
+
+Documento de definição técnica e de produto consolidado a partir do alinhamento inicial.
+
+## 1. Visão Geral & Decisões de Arquitetura
+
+| Dimensão | Decisão |
+| --- | --- |
+| **Modelo de execução** | App Web local em **container único Docker** (`docker compose up`) |
+| **Stack / Linguagem** | **TypeScript full-stack** (monorepo com npm workspaces: `client/` + `server/`) |
+| **Backend** | Node.js 24 LTS + **Hono** + **Drizzle ORM** + **SQLite** (arquivo local em volume `./data`) |
+| **Frontend** | **React** + **Vite** + **Tailwind CSS** (servido estaticamente pelo próprio Hono em produção) |
+| **Idioma & Moeda** | Português (PT-BR), valores em **BRL (`R$`)** armazenados em **centavos inteiros** |
+| **Tema & Acesso** | Tema Claro/Escuro alternável, layout responsivo (PC + celular na rede local), sem login |
+
+## 2. Regras de Domínio (Flexibilidade + Controle Mensal)
+
+### 2.1 Visão Mensal & Contas Opcionais
+- O foco principal é a competência mensal (`YYYY-MM`): **Entradas − Saídas = Sobra do mês**.
+- Contas simples (ex: *Nubank*, *Carteira*, *Conta Salário*) são **opcionais** e servem para organização, sem exigir transferências rígidas ou travar a virada de mês.
+
+### 2.2 Status Pago / Pendente & Recorrências
+- Todo lançamento possui status **`paid`** (Pago/Recebido) ou **`pending`** (Previsto/Pendente).
+- O painel mensal exibe simultaneamente:
+  - **Realizado**: soma apenas dos itens `paid`.
+  - **Projetado**: soma de `paid` + `pending` (incluindo contas fixas e parcelas do mês).
+- **Recorrências** (`monthly` / `yearly`) geram lançamentos previstos nos meses ativos sem precisar recadastrar todo mês.
+
+### 2.3 Cartões de Crédito & Parcelas
+- Suporte a **múltiplos cartões**, cada um com `closingDay` (dia de fechamento) e `dueDay` (dia de vencimento).
+- Ao lançar uma compra à vista ou parcelada em um cartão:
+  - Se o dia da compra for anterior ao `closingDay`, entra na fatura do mês atual; caso contrário, cai na fatura do mês seguinte.
+  - O usuário pode **ajustar manualmente o mês de competência** (`competenceMonth`) de qualquer lançamento para manter flexibilidade.
+- Compras parceladas criam um `installment_group` e N transações mensais numeradas (`1/N .. N/N`).
+
+### 2.4 Planos de Futuras Compras + Simulador de Impacto
+- Lista dedicada para planejar compras futuras (ex: notebook, viagem, móvel) com:
+  - Valor estimado, número de parcelas, cartão opcional, categoria e mês pretendido.
+  - Flag **`isSimulated`**: quando ativada, projeta o impacto da compra no gráfico/tabela dos **próximos 6 a 12 meses** sem poluir os gastos reais.
+  - Ação **"Efetivar compra"**: converte o plano em lançamentos/parcelas reais.
+
+### 2.5 Categorias, Importação & Backup
+- **Categorias personalizáveis** (nome, tipo `income`/`expense`/`both`, cor) com seed inicial em PT-BR e criação/edição livre pelo usuário. Sem tags nem tetos rígidos de orçamento.
+- **Importação CSV** para extratos bancários e faturas de cartão, além de **exportação e backup direto do arquivo SQLite** (`./data/financeiro.db`).
+
+## 3. Estrutura do Repositório
+
+```text
+financeiro/
+├── docs/blueprint.md         # Este documento
+├── client/                   # SPA React + Vite + Tailwind + TypeScript
+├── server/                   # API Hono + Drizzle ORM + SQLite + static server
+├── data/                     # Persistência do SQLite (volume Docker)
+├── Dockerfile                # Multi-stage build (client + server em 1 container)
+└── docker-compose.yml        # Orquestração local em 1 comando
+```
+
+## 4. Roadmap de Implementação
+
+1. **Fase 0 (Scaffold — atual)**: Monorepo TypeScript, Docker container único, SQLite + Drizzle schema completo, seed de categorias e shell web com dark/light mode conectado à API.
+2. **Fase 1 (Núcleo Mensal)**: CRUD de Lançamentos (Entradas/Saídas), status Pago/Pendente, Categorias e Contas opcionais, resumo Realizado vs Projetado.
+3. **Fase 2 (Cartões & Parcelas)**: Cadastro de cartões (fechamento/vencimento), cálculo automático de fatura, criação/edição de compras parceladas e visão de fatura por cartão.
+4. **Fase 3 (Recorrências & Projeção 6–12 meses)**: Motor de recorrências mensais/anuais + página e gráfico de projeção futura.
+5. **Fase 4 (Planos de Futuras Compras & Simulador)**: Cadastro de planos, toggle de simulação na projeção de 6–12 meses e conversão para compra real.
+6. **Fase 5 (Importação CSV & Backup)**: Wizard de importação de CSV (mapeamento de colunas/pré-visualização) e download/restauração de backup SQLite.
