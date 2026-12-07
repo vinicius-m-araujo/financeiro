@@ -7,7 +7,6 @@ import {
   CreditCard as CreditCardIcon,
   Eye,
   EyeOff,
-  FileSpreadsheet,
   PiggyBank,
   Plus,
   ReceiptText,
@@ -296,7 +295,7 @@ export function OverviewTab({
       </section>
 
       {/* Quick Actions Bar estilo Monetis */}
-      <section aria-label="Ações rápidas" className="flex gap-3 overflow-x-auto py-1">
+      <section aria-label="Ações rápidas" className="flex flex-wrap gap-2.5 py-1">
         <button
           type="button"
           onClick={() => onNewTransaction('expense')}
@@ -340,29 +339,6 @@ export function OverviewTab({
         >
           <ShoppingBag className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
           <span>Planos de compras</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('goals')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
-        >
-          <PiggyBank className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-          <span>
-            Caixinhas
-            {savingsBoxes && savingsBoxes.items.length > 0
-              ? ` (${savingsBoxes.items.length})`
-              : ''}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('categories')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
-        >
-          <FileSpreadsheet className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-          <span>Importar CSV</span>
         </button>
       </section>
 
