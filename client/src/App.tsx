@@ -23,6 +23,7 @@ import type { Transaction } from './api/types';
 import { CardsTab } from './features/cards/CardsTab';
 import { CategoriesTab } from './features/categories/CategoriesTab';
 import { OverviewTab } from './features/overview/OverviewTab';
+import { ProjectionTab } from './features/projection/ProjectionTab';
 import { TransactionFormModal } from './features/transactions/TransactionFormModal';
 import { TransactionsTab } from './features/transactions/TransactionsTab';
 import { useMonthlyData } from './hooks/useMonthlyData';
@@ -205,11 +206,20 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'projection' && (
+          <ProjectionTab
+            month={month}
+            categories={categories}
+            cards={cards}
+            onRefreshGlobal={reload}
+          />
+        )}
+
         {activeTab === 'categories' && (
           <CategoriesTab categories={categories} accounts={accounts} onRefresh={reload} />
         )}
 
-        {(activeTab === 'plans' || activeTab === 'projection') && (
+        {activeTab === 'plans' && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
             Módulo em implementação nas próximas etapas.
           </div>

@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { db, sqlite } from './db/index.js';
 import { systemClock } from './domain/clock.js';
+import type { PurchasePlanReader } from './repositories/ports/purchase-plan-repository.js';
 import { SqliteAccountRepository } from './repositories/sqlite/sqlite-account-repository.js';
 import { SqliteCategoryRepository } from './repositories/sqlite/sqlite-category-repository.js';
 import { SqliteCreditCardRepository } from './repositories/sqlite/sqlite-credit-card-repository.js';
 import { SqliteInstallmentRepository } from './repositories/sqlite/sqlite-installment-repository.js';
 import { SqliteOverviewMetricsReader } from './repositories/sqlite/sqlite-overview-counts.js';
+import { SqliteRecurrenceRepository } from './repositories/sqlite/sqlite-recurrence-repository.js';
 import { SqliteTransactionRepository } from './repositories/sqlite/sqlite-transaction-repository.js';
 import { createAccountsRouter } from './routes/accounts.js';
 import { createCategoriesRouter } from './routes/categories.js';
@@ -13,19 +15,29 @@ import { createCreditCardsRouter } from './routes/credit-cards.js';
 import { handleAppError } from './routes/error-handler.js';
 import { createHealthRouter } from './routes/health.js';
 import { createInstallmentsRouter } from './routes/installments.js';
+import { createProjectionRouter } from './routes/projection.js';
+import { createRecurrencesRouter } from './routes/recurrences.js';
 import { createTransactionsRouter } from './routes/transactions.js';
 import { AccountService } from './services/account-service.js';
 import { CategoryService } from './services/category-service.js';
 import { CreditCardService } from './services/credit-card-service.js';
 import { InstallmentService } from './services/installment-service.js';
 import { OverviewService } from './services/overview-service.js';
+import { ProjectionService } from './services/projection-service.js';
+import { RecurrenceService } from './services/recurrence-service.js';
 import { TransactionService } from './services/transaction-service.js';
+
+const emptyPurchasePlanReader: PurchasePlanReader = {
+  list: () => [],
+  findById: () => null,
+};
 
 export function createApiApp(): Hono {
   const categoryRepo = new SqliteCategoryRepository(db);
   const accountRepo = new SqliteAccountRepository(db);
   const creditCardRepo = new SqliteCreditCardRepository(db);
   const installmentRepo = new SqliteInstallmentRepository(db);
+  const recurrenceRepo = new SqliteRecurrenceRepository(db);
   const transactionRepo = new SqliteTransactionRepository(db);
   const overviewMetrics = new SqliteOverviewMetricsReader(db);
 
@@ -33,6 +45,19 @@ export function createApiApp(): Hono {
   const accountService = new AccountService(accountRepo);
   const creditCardService = new CreditCardService(creditCardRepo, transactionRepo);
   const installmentService = new InstallmentService(installmentRepo, creditCardRepo, categoryRepo);
+  const recurrenceService = new RecurrenceService(
+    recurrenceRepo,
+    transactionRepo,
+    categoryRepo,
+    accountRepo,
+    creditCardRepo,
+  );
+  const projectionService = new ProjectionService(
+    transactionRepo,
+    recurrenceRepo,
+    emptyPurchasePlanReader,
+    systemClock,
+  );
   const transactionService = new TransactionService(
     transactionRepo,
     categoryRepo,
@@ -59,6 +84,8 @@ export function createApiApp(): Hono {
   api.route('/accounts', createAccountsRouter(accountService));
   api.route('/credit-cards', createCreditCardsRouter(creditCardService, systemClock));
   api.route('/installments', createInstallmentsRouter(installmentService));
+  api.route('/recurrences', createRecurrencesRouter(recurrenceService, systemClock));
+  api.route('/projection', createProjectionRouter(projectionService));
   api.route('/transactions', createTransactionsRouter(transactionService, systemClock));
 
   return api;
