@@ -2,11 +2,14 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { createAccount, deleteAccount, updateAccount } from '../../api/accounts';
 import { createCategory, deleteCategory, updateCategory } from '../../api/categories';
-import type { Account, AccountType, Category, CategoryType } from '../../api/types';
+import type { Account, AccountType, Category, CategoryType, CreditCard } from '../../api/types';
+import { ImportExportPanel } from './ImportExportPanel';
 
 interface CategoriesTabProps {
+  month: string;
   categories: Category[];
   accounts: Account[];
+  cards: CreditCard[];
   onRefresh: () => Promise<void>;
 }
 
@@ -36,7 +39,13 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   other: 'Outro',
 };
 
-export function CategoriesTab({ categories, accounts, onRefresh }: CategoriesTabProps) {
+export function CategoriesTab({
+  month,
+  categories,
+  accounts,
+  cards,
+  onRefresh,
+}: CategoriesTabProps) {
   const [catName, setCatName] = useState('');
   const [catType, setCatType] = useState<CategoryType>('expense');
   const [catColor, setCatColor] = useState(PRESET_COLORS[0]);
@@ -299,6 +308,14 @@ export function CategoriesTab({ categories, accounts, onRefresh }: CategoriesTab
           </div>
         </section>
       </div>
+
+      <ImportExportPanel
+        month={month}
+        categories={categories}
+        accounts={accounts}
+        cards={cards}
+        onImported={onRefresh}
+      />
     </div>
   );
 }

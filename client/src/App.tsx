@@ -226,7 +226,13 @@ export default function App() {
         )}
 
         {activeTab === 'categories' && (
-          <CategoriesTab categories={categories} accounts={accounts} onRefresh={reload} />
+          <CategoriesTab
+            month={month}
+            categories={categories}
+            accounts={accounts}
+            cards={cards}
+            onRefresh={reload}
+          />
         )}
       </main>
 
