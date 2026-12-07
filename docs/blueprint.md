@@ -24,7 +24,7 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 - O painel mensal exibe simultaneamente:
   - **Realizado**: soma apenas dos itens `paid`.
   - **Projetado**: soma de `paid` + `pending` (incluindo contas fixas e parcelas do mês).
-- **Recorrências** (`monthly` / `yearly`) materializam automaticamente lançamentos previstos ao criar a regra e ao navegar para meses seguintes, respeitando remoções pontuais via `recurring_skips` sem precisar recadastrar todo mês.
+- **Recorrências** (`monthly` / `yearly`) materializam automaticamente lançamentos previstos ao criar a regra e ao navegar para meses seguintes, respeitando remoções pontuais via `recurring_skips` sem precisar recadastrar todo mês. Ao editar um lançamento vinculado a uma regra (com `applyToFuture = true`) ou editar a regra recorrente, as alterações se propagam para a regra e para os lançamentos futuros `pending` sem afetar meses já `paid`.
 
 ### 2.3 Cartões de Crédito & Parcelas
 - Suporte a **múltiplos cartões**, cada um com `closingDay` (dia de fechamento) e `dueDay` (dia de vencimento).
@@ -42,6 +42,10 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 ### 2.5 Categorias, Importação & Backup
 - **Categorias personalizáveis** (nome, tipo `income`/`expense`/`both`, cor) com seed inicial em PT-BR e criação/edição livre pelo usuário. Sem tags nem tetos rígidos de orçamento.
 - **Importação CSV** para extratos bancários e faturas de cartão, além de **exportação e backup direto do arquivo SQLite** (`./data/financeiro.db`).
+
+### 2.6 Caixinhas de Metas (`savings_boxes` e `savings_box_movements`)
+- Metas financeiras independentes do saldo realizado do mês (ex.: *Reserva de emergência*, *Viagem*) com `targetAmountCents`, `currentAmountCents`, `targetMonth` opcional (para cálculo automático de aporte mensal sugerido) e flag `isArchived`.
+- Histórico atômico de `deposit` e `withdraw` em `savings_box_movements`, impedindo resgate acima do saldo acumulado da caixinha.
 
 ## 3. Estrutura do Repositório
 

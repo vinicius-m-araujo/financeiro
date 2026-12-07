@@ -5,12 +5,16 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Caixinhas de metas (`savings_boxes` e `savings_box_movements`)**: nova aba **Caixinhas** (acessível no menu lateral, na navegação mobile e pela Visão geral) para criar metas com valor-alvo em centavos, prazo opcional com sugestão de aporte mensal, barra de progresso, registro atômico de depósitos/resgates e histórico de movimentações.
 - Backup automático do SQLite no encerramento do servidor/Docker (`SIGTERM`/`SIGINT`), snapshot automático via `pagehide` ao fechar a aba (com cooldown), histórico de backups em `./data/backups/` e botão rápido **Fazer backup** na barra lateral e no mobile.
 - Modelo de planilha CSV para download (`GET /api/import-export/csv/template` e botão *Baixar modelo (.csv)* em Categorias & CSV) compatível com Excel/Planilhas.
 - Modo **Parcelada** integrado ao modal de criação de transações (com número de parcelas, quantidade já paga, alinhamento opcional de parcelas já pagas em meses anteriores e suporte também em Cartões).
 - Criação rápida de categoria inline (com nome e cor) dentro do modal de criação/edição de transações, compras parceladas, planos de compra e regras recorrentes (`CategorySelectWithCreate`).
 - Criação rápida de gastos/entradas recorrentes (ex.: Aluguel) direto no modal de lançamento e via atalho *Gasto recorrente* na Visão geral e no Extrato.
 - Materialização automática e idempotente de regras recorrentes ao abrir o mês inicial ou avançar para os próximos meses (com suporte em `recurring_skips` ao remover uma única ocorrência mensal).
+
+### Corrigido
+- Propagação de edições em lançamentos recorrentes: editar um lançamento vinculado a uma regra recorrente (ou atualizar a própria regra em Projeção) agora atualiza a `recurring_rule` e todas as ocorrências futuras ainda `pending` a partir do mês editado (preservando meses já pagos e oferecendo opção *Aplicar alterações também aos próximos meses pendentes* no modal).
 
 ### Alterado
 - Substituídos todos os seletores nativos de data e mês por componentes clicáveis customizados (`DatePickerField` e `MonthPickerField`) integrados ao tema Stone Green claro/escuro e sem clipping em modais.
