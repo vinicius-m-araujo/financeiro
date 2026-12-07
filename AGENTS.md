@@ -142,8 +142,9 @@ Estas regras protegem a integridade dos dados financeiros e **nunca** devem ser 
 - **Verificação obrigatória antes de concluir qualquer alteração**:
   1. `npm run typecheck` passa sem erros.
   2. `npm run build` passa sem erros.
-  3. Testes automatizados relevantes passam após a última edição.
+  3. Testes automatizados relevantes passam após a última edição (`npm test`).
   4. Caso alguma decisão arquitetural ou de schema mude, atualizar [docs/blueprint.md](docs/blueprint.md).
+  5. Atualizar [CHANGELOG.md](CHANGELOG.md) na seção `[Unreleased]` para toda mudança relevante.
 
 ---
 
@@ -163,3 +164,18 @@ Estas regras protegem a integridade dos dados financeiros e **nunca** devem ser 
 - **Higiene do repositório**:
   - Nunca commitar `node_modules/`, `dist/`, `server/dist/`, `client/dist/`, `.env` ou bancos locais (`data/*.db*`).
   - Sempre conferir `git status` antes de `git add` / `git commit`.
+
+---
+
+## 7. Changelog Contínuo (`CHANGELOG.md`)
+
+- Mantenha [CHANGELOG.md](CHANGELOG.md) na raiz sempre atualizado na seção `[Unreleased]` a cada mudança relevante (nova funcionalidade, correção de bug, alteração de schema/API ou ajuste de infraestrutura).
+- Siga o formato *Keep a Changelog* em PT-BR com categorias: `Adicionado`, `Alterado`, `Corrigido`, `Removido`.
+- Cada entrada deve descrever em 1 linha objetiva o impacto prático da mudança.
+- Ao concluir uma fase do [docs/blueprint.md](docs/blueprint.md) ou publicar uma versão, promova os itens de `[Unreleased]` para uma seção datada (ex.: `## [0.2.0] - YYYY-MM-DD`).
+
+---
+
+## 8. Preferências de UI & Gráficos
+
+- Evite bibliotecas de gráficos pesadas ou SVGs complexos; prefira barras e comparativos leves em HTML + Tailwind CSS.
