@@ -12,7 +12,8 @@ import {
   deleteInstallmentGroup,
   type InstallmentGroup,
 } from '../../api/installments';
-import type { Category, CreditCard } from '../../api/types';
+import type { Category, CategoryType, CreditCard } from '../../api/types';
+import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
@@ -31,6 +32,11 @@ interface CardsTabProps {
   categories: Category[];
   installmentGroups: InstallmentGroup[];
   onRefresh: () => Promise<void>;
+  onCreateCategory: (payload: {
+    name: string;
+    type: CategoryType;
+    color: string;
+  }) => Promise<Category>;
 }
 
 export function CardsTab({
@@ -40,6 +46,7 @@ export function CardsTab({
   categories,
   installmentGroups,
   onRefresh,
+  onCreateCategory,
 }: CardsTabProps) {
   const [selectedCardId, setSelectedCardId] = useState<number | null>(cards[0]?.id ?? null);
   const [invoice, setInvoice] = useState<CardInvoiceResponse | null>(null);
@@ -557,44 +564,30 @@ export function CardsTab({
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Cartão (opcional)
-              </label>
-              <select
-                value={instCardId}
-                onChange={(e) => setInstCardId(e.target.value)}
-                className="m-input"
-              >
-                <option value="">Sem cartão</option>
-                {cards.map((card) => (
-                  <option key={card.id} value={card.id}>
-                    {card.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Categoria
-              </label>
-              <select
-                value={instCatId}
-                onChange={(e) => setInstCatId(e.target.value)}
-                className="m-input"
-              >
-                <option value="">Sem categoria</option>
-                {categories
-                  .filter((c) => c.type !== 'income')
-                  .map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Cartão (opcional)
+            </label>
+            <select
+              value={instCardId}
+              onChange={(e) => setInstCardId(e.target.value)}
+              className="m-input"
+            >
+              <option value="">Sem cartão</option>
+              {cards.map((card) => (
+                <option key={card.id} value={card.id}>
+                  {card.name}
+                </option>
+              ))}
+            </select>
           </div>
+          <CategorySelectWithCreate
+            categories={categories}
+            value={instCatId}
+            onChange={setInstCatId}
+            defaultType="expense"
+            onCreateCategory={onCreateCategory}
+          />
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">

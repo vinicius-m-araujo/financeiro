@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createCategory, type SaveCategoryPayload } from './api/categories';
 import { createRecurrence, type SaveRecurrencePayload } from './api/recurrences';
 import {
   createTransaction,
@@ -81,6 +82,12 @@ export default function App() {
     await reload();
   }
 
+  async function handleQuickCreateCategory(payload: SaveCategoryPayload) {
+    const created = await createCategory(payload);
+    await reload();
+    return created;
+  }
+
   async function handleToggleStatus(tx: Transaction) {
     const nextStatus = tx.status === 'paid' ? 'pending' : 'paid';
     await toggleTransactionStatus(tx.id, nextStatus);
@@ -152,6 +159,7 @@ export default function App() {
             categories={categories}
             installmentGroups={installmentGroups}
             onRefresh={reload}
+            onCreateCategory={handleQuickCreateCategory}
           />
         )}
 
@@ -162,6 +170,7 @@ export default function App() {
             categories={categories}
             cards={cards}
             onRefreshGlobal={reload}
+            onCreateCategory={handleQuickCreateCategory}
           />
         )}
 
@@ -172,6 +181,7 @@ export default function App() {
             categories={categories}
             cards={cards}
             onRefreshGlobal={reload}
+            onCreateCategory={handleQuickCreateCategory}
           />
         )}
 
@@ -198,6 +208,7 @@ export default function App() {
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveTransaction}
         onSubmitRecurring={handleSaveRecurring}
+        onCreateCategory={handleQuickCreateCategory}
       />
 
       <ErrorToast message={error} onRetry={() => void reload()} />

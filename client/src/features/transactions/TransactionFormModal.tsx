@@ -5,12 +5,14 @@ import type { SaveTransactionPayload } from '../../api/transactions';
 import type {
   Account,
   Category,
+  CategoryType,
   CreditCard,
   RecurrenceFrequency,
   Transaction,
   TransactionStatus,
   TransactionType,
 } from '../../api/types';
+import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
 import { Modal } from '../../components/Modal';
 import { centsToInputValue, parseBrlInputToCents, todayDateKey } from '../../lib/format';
 
@@ -26,6 +28,11 @@ interface TransactionFormModalProps {
   onClose: () => void;
   onSubmit: (payload: SaveTransactionPayload, editingId?: number) => Promise<void>;
   onSubmitRecurring: (payload: SaveRecurrencePayload) => Promise<void>;
+  onCreateCategory: (payload: {
+    name: string;
+    type: CategoryType;
+    color: string;
+  }) => Promise<Category>;
 }
 
 export function TransactionFormModal({
@@ -40,6 +47,7 @@ export function TransactionFormModal({
   onClose,
   onSubmit,
   onSubmitRecurring,
+  onCreateCategory,
 }: TransactionFormModalProps) {
   const [description, setDescription] = useState('');
   const [type, setType] = useState<TransactionType>(presetType);
@@ -91,8 +99,6 @@ export function TransactionFormModal({
       setEndMonth('');
     }
   }, [open, editing, defaultMonth, presetType, presetRecurring]);
-
-  const filteredCategories = categories.filter((cat) => cat.type === 'both' || cat.type === type);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -273,25 +279,15 @@ export function TransactionFormModal({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Categoria
-            </label>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="m-input"
-            >
-              <option value="">Sem categoria</option>
-              {filteredCategories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <CategorySelectWithCreate
+          categories={categories}
+          value={categoryId}
+          onChange={setCategoryId}
+          defaultType={type}
+          onCreateCategory={onCreateCategory}
+        />
 
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Conta (opcional)
@@ -309,27 +305,27 @@ export function TransactionFormModal({
               ))}
             </select>
           </div>
-        </div>
 
-        {cards.length > 0 && type === 'expense' && (
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Cartão de crédito (opcional)
-            </label>
-            <select
-              value={creditCardId}
-              onChange={(e) => setCreditCardId(e.target.value)}
-              className="m-input"
-            >
-              <option value="">Sem cartão</option>
-              {cards.map((card) => (
-                <option key={card.id} value={card.id}>
-                  {card.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+          {type === 'expense' && (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Cartão de crédito (opcional)
+              </label>
+              <select
+                value={creditCardId}
+                onChange={(e) => setCreditCardId(e.target.value)}
+                className="m-input"
+              >
+                <option value="">Sem cartão</option>
+                {cards.map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {card.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
 
         {!editing && (
           <div

@@ -9,7 +9,14 @@ import {
   updateRecurrence,
   type RecurringRule,
 } from '../../api/recurrences';
-import type { Category, CreditCard, RecurrenceFrequency, TransactionType } from '../../api/types';
+import type {
+  Category,
+  CategoryType,
+  CreditCard,
+  RecurrenceFrequency,
+  TransactionType,
+} from '../../api/types';
+import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
@@ -21,6 +28,11 @@ interface ProjectionTabProps {
   categories: Category[];
   cards: CreditCard[];
   onRefreshGlobal: () => Promise<void>;
+  onCreateCategory: (payload: {
+    name: string;
+    type: CategoryType;
+    color: string;
+  }) => Promise<Category>;
 }
 
 export function ProjectionTab({
@@ -29,6 +41,7 @@ export function ProjectionTab({
   categories,
   cards,
   onRefreshGlobal,
+  onCreateCategory,
 }: ProjectionTabProps) {
   const [horizon, setHorizon] = useState<6 | 12>(6);
   const [points, setPoints] = useState<MonthlyProjectionPoint[]>([]);
@@ -546,44 +559,32 @@ export function ProjectionTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <CategorySelectWithCreate
+            categories={categories}
+            value={categoryId}
+            onChange={setCategoryId}
+            defaultType={type}
+            onCreateCategory={onCreateCategory}
+          />
+          {type === 'expense' && (
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Categoria
+                Cartão (opcional)
               </label>
               <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
+                value={creditCardId}
+                onChange={(e) => setCreditCardId(e.target.value)}
                 className="m-input"
               >
-                <option value="">Sem categoria</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
+                <option value="">Sem cartão</option>
+                {cards.map((card) => (
+                  <option key={card.id} value={card.id}>
+                    {card.name}
                   </option>
                 ))}
               </select>
             </div>
-            {type === 'expense' && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                  Cartão (opcional)
-                </label>
-                <select
-                  value={creditCardId}
-                  onChange={(e) => setCreditCardId(e.target.value)}
-                  className="m-input"
-                >
-                  <option value="">Sem cartão</option>
-                  {cards.map((card) => (
-                    <option key={card.id} value={card.id}>
-                      {card.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
