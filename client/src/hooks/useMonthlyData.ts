@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react';
+import { fetchAccounts } from '../api/accounts';
+import { fetchCategories } from '../api/categories';
+import { fetchHealth, fetchOverview } from '../api/overview';
+import { fetchTransactions } from '../api/transactions';
+import type {
+  Account,
+  Category,
+  HealthResponse,
+  OverviewResponse,
+  Transaction,
+} from '../api/types';
+
+export function useMonthlyData(month: string) {
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [overview, setOverview] = useState<OverviewResponse | null>(null);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [healthData, overviewData, txData, catData, accData] = await Promise.all([
+        fetchHealth(),
+        fetchOverview(month),
+        fetchTransactions({ month }),
+        fetchCategories(),
+        fetchAccounts(),
+      ]);
+      setHealth(healthData);
+      setOverview(overviewData);
+      setTransactions(txData);
+      setCategories(catData);
+      setAccounts(accData);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível carregar os dados.');
+    } finally {
+      setLoading(false);
+    }
+  }, [month]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return {
+    health,
+    overview,
+    transactions,
+    categories,
+    accounts,
+    loading,
+    error,
+    reload,
+  };
+}

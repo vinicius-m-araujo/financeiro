@@ -3,17 +3,17 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
+import { createApiApp } from './container.js';
 import { initializeDatabase } from './db/index.js';
 import { seedDefaultCategories } from './db/seed.js';
 import { env } from './env.js';
-import { healthRouter } from './routes/health.js';
 
 initializeDatabase();
 seedDefaultCategories();
 
 const app = new Hono();
 
-app.route('/api', healthRouter);
+app.route('/api', createApiApp());
 
 if (fs.existsSync(env.clientDistPath)) {
   const staticRoot = path.relative(process.cwd(), env.clientDistPath).replaceAll('\\', '/') || '.';

@@ -5,6 +5,9 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Fase 1 (Núcleo Mensal)**: CRUD completo de lançamentos (entradas/saídas, status pago/pendente, competência editável), categorias personalizadas e contas opcionais.
+- Resumo mensal com comparação **Realizado vs Projetado** e distribuição de despesas por categoria em barras leves (HTML/Tailwind).
+- Camadas `domain/`, `repositories/ports`, `repositories/sqlite`, `services/` e `container.ts` no backend, além de `api/`, `hooks/`, `components/` e `features/` no frontend.
 - Regra de manutenção contínua de changelog e preferência por gráficos leves sem SVG pesado no `AGENTS.md`.
 
 ## [0.1.0] - 2026-12-07
