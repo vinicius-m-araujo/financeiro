@@ -13,6 +13,7 @@ import { CategorySelectWithCreate } from '../../components/CategorySelectWithCre
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
+import { MonthPickerField } from '../../components/MonthPickerField';
 import { parseBrlInputToCents } from '../../lib/format';
 
 interface PlansTabProps {
@@ -387,18 +388,11 @@ export function PlansTab({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Mês pretendido
-              </label>
-              <input
-                type="month"
-                required
-                value={plannedStartMonth}
-                onChange={(e) => setPlannedStartMonth(e.target.value)}
-                className="m-input"
-              />
-            </div>
+            <MonthPickerField
+              label="Mês pretendido"
+              value={plannedStartMonth}
+              onChange={setPlannedStartMonth}
+            />
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
                 Prioridade

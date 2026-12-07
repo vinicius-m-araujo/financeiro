@@ -12,6 +12,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Materialização automática e idempotente de regras recorrentes ao abrir o mês inicial ou avançar para os próximos meses (com suporte em `recurring_skips` ao remover uma única ocorrência mensal).
 
 ### Alterado
+- Substituídos todos os seletores nativos de data e mês por componentes clicáveis customizados (`DatePickerField` e `MonthPickerField`) integrados ao tema Stone Green claro/escuro e sem clipping em modais.
 - Redesign completo da interface inspirado no Monetis (`Stone Green Fintech`): sidebar fixa no desktop + bottom navigation no mobile, tema claro/escuro com tokens CSS, tipografia `Sora` + `DM Sans` com `tabular-nums`, modo de privacidade (`••••••`), quick actions, skeletons de carregamento, toast de sincronização e gráfico de fluxo de 6 meses em HTML/Tailwind sem SVG pesado.
 
 ## [0.2.0] - 2026-12-07

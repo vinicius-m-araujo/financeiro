@@ -7,6 +7,7 @@ import {
 } from '../../api/import-export';
 import type { Account, Category, CreditCard, TransactionStatus } from '../../api/types';
 import { MoneyValue } from '../../components/MoneyValue';
+import { MonthPickerField } from '../../components/MonthPickerField';
 import { formatDateBr } from '../../lib/format';
 
 interface ImportExportPanelProps {
@@ -243,11 +244,12 @@ export function ImportExportPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-[var(--m-text-secondary)]">Competência fixa (opcional):</span>
-            <input
-              type="month"
+            <MonthPickerField
               value={competenceMonth}
-              onChange={(e) => setCompetenceMonth(e.target.value)}
-              className="m-input w-40"
+              onChange={setCompetenceMonth}
+              placeholder="Automática"
+              clearable
+              className="w-48"
             />
           </div>
 

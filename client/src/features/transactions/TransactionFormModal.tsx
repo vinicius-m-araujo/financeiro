@@ -14,7 +14,9 @@ import type {
   TransactionType,
 } from '../../api/types';
 import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
+import { DatePickerField } from '../../components/DatePickerField';
 import { Modal } from '../../components/Modal';
+import { MonthPickerField } from '../../components/MonthPickerField';
 import {
   centsToInputValue,
   formatCents,
@@ -443,39 +445,29 @@ export function TransactionFormModal({
         )}
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {mode === 'recurring'
+          <DatePickerField
+            label={
+              mode === 'recurring'
                 ? 'Data / Dia de vencimento'
                 : mode === 'installment'
                   ? 'Data da compra'
-                  : 'Data'}
-            </label>
-            <input
-              type="date"
-              required
-              value={transactionDate}
-              onChange={(e) => setTransactionDate(e.target.value)}
-              className="m-input"
-            />
-          </div>
+                  : 'Data'
+            }
+            value={transactionDate}
+            onChange={setTransactionDate}
+          />
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {mode === 'recurring'
+          <MonthPickerField
+            label={
+              mode === 'recurring'
                 ? 'Mês inicial'
                 : mode === 'installment' && paidInstNum > 0 && paidInstNum < totalInstNum && alignPaidInPast
                   ? 'Mês da próxima parcela'
-                  : 'Competência (fatura/mês)'}
-            </label>
-            <input
-              type="month"
-              required
-              value={competenceMonth}
-              onChange={(e) => setCompetenceMonth(e.target.value)}
-              className="m-input"
-            />
-          </div>
+                  : 'Competência (fatura/mês)'
+            }
+            value={competenceMonth}
+            onChange={setCompetenceMonth}
+          />
         </div>
 
         <CategorySelectWithCreate
@@ -548,17 +540,13 @@ export function TransactionFormModal({
                   <option value="yearly">Anual</option>
                 </select>
               </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
-                  Mês final (opcional)
-                </label>
-                <input
-                  type="month"
-                  value={endMonth}
-                  onChange={(e) => setEndMonth(e.target.value)}
-                  className="m-input"
-                />
-              </div>
+              <MonthPickerField
+                label="Mês final (opcional)"
+                value={endMonth}
+                onChange={setEndMonth}
+                placeholder="Sem fim"
+                clearable
+              />
             </div>
             <p className="text-[11px] text-[var(--m-text-secondary)]">
               Será lançado em <strong>{competenceMonth}</strong> e aparecerá automaticamente ao

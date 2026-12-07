@@ -14,9 +14,11 @@ import {
 } from '../../api/installments';
 import type { Category, CategoryType, CreditCard } from '../../api/types';
 import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
+import { DatePickerField } from '../../components/DatePickerField';
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
+import { MonthPickerField } from '../../components/MonthPickerField';
 import {
   formatDateBr,
   formatMonthLabel,
@@ -606,29 +608,18 @@ export function CardsTab({
             onCreateCategory={onCreateCategory}
           />
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Data da compra
-              </label>
-              <input
-                type="date"
-                required
-                value={instDate}
-                onChange={(e) => setInstDate(e.target.value)}
-                className="m-input"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                1ª fatura (auto: {suggestedFirstMonth})
-              </label>
-              <input
-                type="month"
-                value={instFirstMonth}
-                onChange={(e) => setInstFirstMonth(e.target.value)}
-                className="m-input"
-              />
-            </div>
+            <DatePickerField
+              label="Data da compra"
+              value={instDate}
+              onChange={setInstDate}
+            />
+            <MonthPickerField
+              label={`1ª fatura (auto: ${suggestedFirstMonth})`}
+              value={instFirstMonth}
+              onChange={setInstFirstMonth}
+              placeholder={`Auto (${suggestedFirstMonth})`}
+              clearable
+            />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setInstModalOpen(false)} className="m-btn-secondary">

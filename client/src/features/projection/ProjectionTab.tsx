@@ -20,6 +20,7 @@ import { CategorySelectWithCreate } from '../../components/CategorySelectWithCre
 import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
+import { MonthPickerField } from '../../components/MonthPickerField';
 import { formatShortMonthLabel, parseBrlInputToCents } from '../../lib/format';
 
 interface ProjectionTabProps {
@@ -545,18 +546,11 @@ export function ProjectionTab({
                 className="m-input"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Mês inicial
-              </label>
-              <input
-                type="month"
-                required
-                value={startMonth}
-                onChange={(e) => setStartMonth(e.target.value)}
-                className="m-input"
-              />
-            </div>
+            <MonthPickerField
+              label="Mês inicial"
+              value={startMonth}
+              onChange={setStartMonth}
+            />
           </div>
 
           <CategorySelectWithCreate
