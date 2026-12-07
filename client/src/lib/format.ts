@@ -7,6 +7,32 @@ export function formatCents(cents: number): string {
   return brlFormatter.format(cents / 100);
 }
 
+export function centsToInputValue(cents: number): string {
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
+export function parseBrlInputToCents(raw: string): number | null {
+  const cleaned = raw.trim().replace(/R\$/gi, '').replace(/\s+/g, '');
+  if (!cleaned) return null;
+
+  let normalized = cleaned;
+  if (cleaned.includes(',') && cleaned.includes('.')) {
+    normalized =
+      cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(/,/g, '');
+  } else if (cleaned.includes(',')) {
+    normalized = cleaned.replace(',', '.');
+  }
+
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+    return null;
+  }
+
+  const [whole, frac = ''] = normalized.split('.');
+  return Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+}
+
 export function formatMonthLabel(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number);
   if (!year || !month) return monthKey;
@@ -17,15 +43,35 @@ export function formatMonthLabel(monthKey: string): string {
   }).format(date);
 }
 
+export function formatShortMonthLabel(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  if (!year || !month) return monthKey;
+  const date = new Date(year, month - 1, 1);
+  return new Intl.DateTimeFormat('pt-BR', {
+    month: 'short',
+    year: '2-digit',
+  }).format(date);
+}
+
+export function formatDateBr(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-');
+  if (!year || !month || !day) return dateKey;
+  return `${day}/${month}/${year}`;
+}
+
 export function shiftMonth(monthKey: string, delta: number): string {
   const [year, month] = monthKey.split('-').map(Number);
-  const date = new Date(year, month - 1 + delta, 1);
-  const nextYear = date.getFullYear();
-  const nextMonth = String(date.getMonth() + 1).padStart(2, '0');
-  return `${nextYear}-${nextMonth}`;
+  const totalMonths = year * 12 + (month - 1) + delta;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  return `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}`;
 }
 
 export function currentMonthKey(): string {
+  return todayDateKey().slice(0, 7);
+}
+
+export function todayDateKey(): string {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
