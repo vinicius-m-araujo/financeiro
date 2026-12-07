@@ -105,3 +105,27 @@ export const purchasePlans = sqliteTable('purchase_plans', {
   notes: text('notes'),
   createdAt: text('created_at').notNull().$defaultFn(timestampNow),
 });
+
+export const savingsBoxes = sqliteTable('savings_boxes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  targetAmountCents: integer('target_amount_cents').notNull(),
+  currentAmountCents: integer('current_amount_cents').notNull().default(0),
+  targetMonth: text('target_month'),
+  color: text('color').notNull().default('#15803d'),
+  notes: text('notes'),
+  isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+  createdAt: text('created_at').notNull().$defaultFn(timestampNow),
+});
+
+export const savingsBoxMovements = sqliteTable('savings_box_movements', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  boxId: integer('box_id')
+    .notNull()
+    .references(() => savingsBoxes.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['deposit', 'withdraw'] }).notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  movementDate: text('movement_date').notNull(),
+  notes: text('notes'),
+  createdAt: text('created_at').notNull().$defaultFn(timestampNow),
+});

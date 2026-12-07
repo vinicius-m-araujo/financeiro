@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  PiggyBank,
   Plus,
   ReceiptText,
   Repeat,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { MonthlyProjectionPoint } from '../../api/projection';
 import type { PurchasePlan } from '../../api/purchase-plans';
+import type { SavingsBoxesResponse } from '../../api/savings-boxes';
 import type {
   Account,
   Category,
@@ -45,6 +47,7 @@ interface OverviewTabProps {
   cards: CreditCard[];
   projection6m: MonthlyProjectionPoint[];
   plans: PurchasePlan[];
+  savingsBoxes?: SavingsBoxesResponse;
   onNewTransaction: (presetType?: TransactionType, presetRecurring?: boolean) => void;
   onToggleStatus: (tx: Transaction) => Promise<void>;
   onNavigate: (tab: NavId) => void;
@@ -62,6 +65,7 @@ export function OverviewTab({
   cards,
   projection6m,
   plans,
+  savingsBoxes,
   onNewTransaction,
   onToggleStatus,
   onNavigate,
@@ -340,6 +344,20 @@ export function OverviewTab({
 
         <button
           type="button"
+          onClick={() => onNavigate('goals')}
+          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
+        >
+          <PiggyBank className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+          <span>
+            Caixinhas
+            {savingsBoxes && savingsBoxes.items.length > 0
+              ? ` (${savingsBoxes.items.length})`
+              : ''}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => onNavigate('categories')}
           className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
         >
@@ -347,6 +365,34 @@ export function OverviewTab({
           <span>Importar CSV</span>
         </button>
       </section>
+
+      {savingsBoxes && savingsBoxes.items.length > 0 && (
+        <button
+          type="button"
+          onClick={() => onNavigate('goals')}
+          className="m-card flex w-full flex-wrap items-center justify-between gap-4 p-4 text-left transition-transform hover:-translate-y-0.5 sm:px-5"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--m-primary)]/12 text-[var(--m-primary)]">
+              <PiggyBank className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold">Caixinhas de metas</p>
+              <p className="text-xs text-[var(--m-text-secondary)]">
+                {savingsBoxes.items.filter((b) => !b.isArchived).length} ativa(s) ·
+                Acumulado:{' '}
+                <strong className="text-[var(--m-text)]">
+                  <MoneyValue cents={savingsBoxes.totalSavedCents} hidden={isPrivate} />
+                </strong>{' '}
+                de <MoneyValue cents={savingsBoxes.totalTargetCents} hidden={isPrivate} />
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m-primary)]">
+            Gerenciar caixinhas <ArrowRight className="h-3.5 w-3.5" />
+          </span>
+        </button>
+      )}
 
       {/* Duas Colunas: Fluxo dos Próximos 6 Meses (HTML/CSS puro) + Gastos por Categoria */}
       <div className="grid gap-4 lg:grid-cols-3">

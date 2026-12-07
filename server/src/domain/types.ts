@@ -6,6 +6,7 @@ export type TransactionSource = 'manual' | 'csv' | 'recurring' | 'plan';
 export type RecurrenceFrequency = 'monthly' | 'yearly';
 export type PlanPriority = 'low' | 'medium' | 'high';
 export type PlanStatus = 'planned' | 'converted' | 'discarded';
+export type SavingsMovementType = 'deposit' | 'withdraw';
 
 export interface CategoryRecord {
   id: number;
@@ -106,4 +107,26 @@ export interface MonthlySummary {
   projectedExpenseCents: number;
   realizedBalanceCents: number;
   projectedBalanceCents: number;
+}
+
+export interface SavingsBoxRecord {
+  id: number;
+  name: string;
+  targetAmountCents: number;
+  currentAmountCents: number;
+  targetMonth: string | null;
+  color: string;
+  notes: string | null;
+  isArchived: boolean;
+  createdAt: string;
+}
+
+export interface SavingsBoxMovementRecord {
+  id: number;
+  boxId: number;
+  type: SavingsMovementType;
+  amountCents: number;
+  movementDate: string;
+  notes: string | null;
+  createdAt: string;
 }

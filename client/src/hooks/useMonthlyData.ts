@@ -6,6 +6,7 @@ import { fetchInstallmentGroups, type InstallmentGroup } from '../api/installmen
 import { fetchHealth, fetchOverview } from '../api/overview';
 import { fetchProjection, type MonthlyProjectionPoint } from '../api/projection';
 import { fetchPurchasePlans, type PurchasePlan } from '../api/purchase-plans';
+import { fetchSavingsBoxes, type SavingsBoxesResponse } from '../api/savings-boxes';
 import { fetchTransactions } from '../api/transactions';
 import type {
   Account,
@@ -26,6 +27,11 @@ export function useMonthlyData(month: string) {
   const [installmentGroups, setInstallmentGroups] = useState<InstallmentGroup[]>([]);
   const [projection6m, setProjection6m] = useState<MonthlyProjectionPoint[]>([]);
   const [plans, setPlans] = useState<PurchasePlan[]>([]);
+  const [savingsBoxes, setSavingsBoxes] = useState<SavingsBoxesResponse>({
+    items: [],
+    totalSavedCents: 0,
+    totalTargetCents: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +49,7 @@ export function useMonthlyData(month: string) {
         instData,
         projData,
         plansData,
+        savingsData,
       ] = await Promise.all([
         fetchHealth(),
         fetchOverview(month),
@@ -53,6 +60,7 @@ export function useMonthlyData(month: string) {
         fetchInstallmentGroups(),
         fetchProjection(month, 6),
         fetchPurchasePlans(),
+        fetchSavingsBoxes(),
       ]);
       setHealth(healthData);
       setOverview(overviewData);
@@ -63,6 +71,7 @@ export function useMonthlyData(month: string) {
       setInstallmentGroups(instData);
       setProjection6m(projData.points);
       setPlans(plansData);
+      setSavingsBoxes(savingsData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível carregar os dados.');
     } finally {
@@ -84,6 +93,7 @@ export function useMonthlyData(month: string) {
     installmentGroups,
     projection6m,
     plans,
+    savingsBoxes,
     loading,
     error,
     reload,

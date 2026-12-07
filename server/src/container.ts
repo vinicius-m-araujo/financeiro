@@ -11,6 +11,7 @@ import { SqliteInstallmentRepository } from './repositories/sqlite/sqlite-instal
 import { SqliteOverviewMetricsReader } from './repositories/sqlite/sqlite-overview-counts.js';
 import { SqlitePurchasePlanRepository } from './repositories/sqlite/sqlite-purchase-plan-repository.js';
 import { SqliteRecurrenceRepository } from './repositories/sqlite/sqlite-recurrence-repository.js';
+import { SqliteSavingsBoxRepository } from './repositories/sqlite/sqlite-savings-box-repository.js';
 import { SqliteTransactionRepository } from './repositories/sqlite/sqlite-transaction-repository.js';
 import { createAccountsRouter } from './routes/accounts.js';
 import { createCategoriesRouter } from './routes/categories.js';
@@ -22,6 +23,7 @@ import { createInstallmentsRouter } from './routes/installments.js';
 import { createProjectionRouter } from './routes/projection.js';
 import { createPurchasePlansRouter } from './routes/purchase-plans.js';
 import { createRecurrencesRouter } from './routes/recurrences.js';
+import { createSavingsBoxesRouter } from './routes/savings-boxes.js';
 import { createTransactionsRouter } from './routes/transactions.js';
 import { AccountService } from './services/account-service.js';
 import { CategoryService } from './services/category-service.js';
@@ -32,6 +34,7 @@ import { OverviewService } from './services/overview-service.js';
 import { ProjectionService } from './services/projection-service.js';
 import { PurchasePlanService } from './services/purchase-plan-service.js';
 import { RecurrenceService } from './services/recurrence-service.js';
+import { SavingsBoxService } from './services/savings-box-service.js';
 import { TransactionService } from './services/transaction-service.js';
 
 export function createAppContainer(): {
@@ -44,6 +47,7 @@ export function createAppContainer(): {
   const installmentRepo = new SqliteInstallmentRepository(db);
   const recurrenceRepo = new SqliteRecurrenceRepository(db);
   const purchasePlanRepo = new SqlitePurchasePlanRepository(db);
+  const savingsBoxRepo = new SqliteSavingsBoxRepository(db);
   const transactionRepo = new SqliteTransactionRepository(db);
   const overviewMetrics = new SqliteOverviewMetricsReader(db);
   const backupProvider = new SqliteBackupProvider(sqlite);
@@ -99,6 +103,7 @@ export function createAppContainer(): {
     creditCardRepo,
     recurrenceService,
     recurrenceRepo,
+    recurrenceRepo,
   );
   const overviewService = new OverviewService(
     transactionRepo,
@@ -107,6 +112,7 @@ export function createAppContainer(): {
     systemClock,
     recurrenceService,
   );
+  const savingsBoxService = new SavingsBoxService(savingsBoxRepo, systemClock);
 
   const api = new Hono();
   api.onError(handleAppError);
@@ -124,6 +130,7 @@ export function createAppContainer(): {
   api.route('/recurrences', createRecurrencesRouter(recurrenceService, systemClock));
   api.route('/projection', createProjectionRouter(projectionService));
   api.route('/purchase-plans', createPurchasePlansRouter(purchasePlanService));
+  api.route('/savings-boxes', createSavingsBoxesRouter(savingsBoxService));
   api.route('/import-export', createImportExportRouter(importExportService));
   api.route('/transactions', createTransactionsRouter(transactionService, systemClock));
 

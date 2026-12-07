@@ -15,6 +15,7 @@ import { ErrorToast } from './components/ErrorToast';
 import { Shell, type NavId } from './components/Shell';
 import { CardsTab } from './features/cards/CardsTab';
 import { CategoriesTab } from './features/categories/CategoriesTab';
+import { SavingsBoxesTab } from './features/goals/SavingsBoxesTab';
 import { OverviewTab } from './features/overview/OverviewTab';
 import { PlansTab } from './features/plans/PlansTab';
 import { ProjectionTab } from './features/projection/ProjectionTab';
@@ -50,6 +51,7 @@ export default function App() {
     installmentGroups,
     projection6m,
     plans,
+    savingsBoxes,
     loading,
     error,
     reload,
@@ -168,6 +170,7 @@ export default function App() {
             cards={cards}
             projection6m={projection6m}
             plans={plans}
+            savingsBoxes={savingsBoxes}
             onNewTransaction={openNewTransaction}
             onToggleStatus={handleToggleStatus}
             onNavigate={setActiveTab}
@@ -214,6 +217,16 @@ export default function App() {
             cards={cards}
             onRefreshGlobal={reload}
             onCreateCategory={handleQuickCreateCategory}
+          />
+        )}
+
+        {activeTab === 'goals' && (
+          <SavingsBoxesTab
+            isPrivate={isPrivate}
+            boxes={savingsBoxes.items}
+            totalSavedCents={savingsBoxes.totalSavedCents}
+            totalTargetCents={savingsBoxes.totalTargetCents}
+            onRefresh={reload}
           />
         )}
 

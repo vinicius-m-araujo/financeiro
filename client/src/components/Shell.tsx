@@ -10,6 +10,7 @@ import {
   EyeOff,
   LayoutDashboard,
   Moon,
+  PiggyBank,
   ReceiptText,
   ShoppingBag,
   SlidersHorizontal,
@@ -23,6 +24,7 @@ export type NavId =
   | 'transactions'
   | 'cards'
   | 'plans'
+  | 'goals'
   | 'projection'
   | 'categories';
 
@@ -46,6 +48,7 @@ const DESKTOP_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDashboar
   { id: 'transactions', label: 'Extrato', icon: ReceiptText },
   { id: 'cards', label: 'Cartões', icon: CreditCard },
   { id: 'plans', label: 'Planos', icon: ShoppingBag },
+  { id: 'goals', label: 'Caixinhas', icon: PiggyBank },
   { id: 'projection', label: 'Projeção', icon: CalendarRange },
   { id: 'categories', label: 'Categorias & CSV', icon: SlidersHorizontal },
 ];
@@ -55,6 +58,7 @@ const MOBILE_BOTTOM_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDa
   { id: 'transactions', label: 'Extrato', icon: ReceiptText },
   { id: 'cards', label: 'Cartões', icon: CreditCard },
   { id: 'plans', label: 'Planos', icon: ShoppingBag },
+  { id: 'goals', label: 'Caixinhas', icon: PiggyBank },
   { id: 'projection', label: 'Projeção', icon: CalendarRange },
 ];
 
@@ -323,7 +327,7 @@ export function Shell({
       {/* Bottom Navigation Mobile */}
       <nav
         aria-label="Navegação móvel"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t px-1 py-1.5 lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t px-1 py-1.5 lg:hidden"
         style={{
           backgroundColor: 'var(--m-surface-card)',
           borderColor: 'var(--m-border)',

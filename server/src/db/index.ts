@@ -121,5 +121,27 @@ export function initializeDatabase(): void {
       notes TEXT,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS savings_boxes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      target_amount_cents INTEGER NOT NULL,
+      current_amount_cents INTEGER NOT NULL DEFAULT 0,
+      target_month TEXT,
+      color TEXT NOT NULL DEFAULT '#15803d',
+      notes TEXT,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS savings_box_movements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      box_id INTEGER NOT NULL REFERENCES savings_boxes(id) ON DELETE CASCADE,
+      type TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      movement_date TEXT NOT NULL,
+      notes TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
 }
