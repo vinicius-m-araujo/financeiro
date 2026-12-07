@@ -122,4 +122,24 @@ describe('InstallmentService', () => {
       ['2027-01', '2027-02', '2027-03', '2027-04'],
     );
   });
+
+  it('marca as parcelas iniciais informadas como já pagas', () => {
+    const repo = new InMemoryInstallmentRepo();
+    const service = new InstallmentService(repo, cardReader, categoryReader);
+
+    const result = service.createPurchase({
+      description: 'Notebook',
+      totalAmountCents: 300000,
+      installmentCount: 5,
+      paidInstallmentsCount: 2,
+      purchaseDate: '2026-10-05',
+      firstCompetenceMonth: '2026-10',
+      creditCardId: 1,
+    });
+
+    assert.deepEqual(
+      result.transactions.map((t) => t.status),
+      ['paid', 'paid', 'pending', 'pending', 'pending'],
+    );
+  });
 });

@@ -1,6 +1,7 @@
 import { addMonths, assertDateKey, assertMonthKey, monthKeyFromDate } from './dates.js';
 import { ValidationError } from './errors.js';
 import { splitInstallmentsCents } from './money.js';
+import type { TransactionStatus } from './types.js';
 
 /**
  * Determina o mês de competência da fatura de acordo com o dia de fechamento.
@@ -22,17 +23,26 @@ export interface InstallmentDraft {
   installmentNumber: number;
   amountCents: number;
   competenceMonth: string;
+  status: TransactionStatus;
 }
 
 export function buildInstallmentSchedule(params: {
   totalAmountCents: number;
   installmentCount: number;
+  paidInstallmentsCount?: number;
   purchaseDate: string;
   closingDay?: number | null;
   firstCompetenceMonth?: string;
 }): { firstCompetenceMonth: string; installments: InstallmentDraft[] } {
   assertDateKey(params.purchaseDate, 'purchaseDate');
   const amounts = splitInstallmentsCents(params.totalAmountCents, params.installmentCount);
+
+  const paidCount = params.paidInstallmentsCount ?? 0;
+  if (!Number.isInteger(paidCount) || paidCount < 0 || paidCount > params.installmentCount) {
+    throw new ValidationError(
+      'O número de parcelas já pagas deve estar entre 0 e o total de parcelas.',
+    );
+  }
 
   const firstCompetenceMonth = params.firstCompetenceMonth
     ? assertMonthKey(params.firstCompetenceMonth, 'firstCompetenceMonth')
@@ -44,6 +54,7 @@ export function buildInstallmentSchedule(params: {
     installmentNumber: index + 1,
     amountCents,
     competenceMonth: addMonths(firstCompetenceMonth, index),
+    status: (index < paidCount ? 'paid' : 'pending') as TransactionStatus,
   }));
 
   return { firstCompetenceMonth, installments };

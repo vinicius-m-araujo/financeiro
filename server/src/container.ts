@@ -47,7 +47,12 @@ export function createApiApp(): Hono {
   const categoryService = new CategoryService(categoryRepo);
   const accountService = new AccountService(accountRepo);
   const creditCardService = new CreditCardService(creditCardRepo, transactionRepo);
-  const installmentService = new InstallmentService(installmentRepo, creditCardRepo, categoryRepo);
+  const installmentService = new InstallmentService(
+    installmentRepo,
+    creditCardRepo,
+    categoryRepo,
+    accountRepo,
+  );
   const purchasePlanService = new PurchasePlanService(
     purchasePlanRepo,
     categoryRepo,

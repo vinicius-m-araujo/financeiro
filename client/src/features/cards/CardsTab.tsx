@@ -60,9 +60,11 @@ export function CardsTab({
   const [limitInput, setLimitInput] = useState('');
   const [cardColor, setCardColor] = useState('#15803d');
 
+  // Form compra parcelada
   const [instDesc, setInstDesc] = useState('');
   const [instAmount, setInstAmount] = useState('');
   const [instCount, setInstCount] = useState('3');
+  const [instPaidCount, setInstPaidCount] = useState('0');
   const [instDate, setInstDate] = useState(todayDateKey);
   const [instCardId, setInstCardId] = useState<string>('');
   const [instCatId, setInstCatId] = useState<string>('');
@@ -136,6 +138,7 @@ export function CardsTab({
         description: instDesc.trim(),
         totalAmountCents,
         installmentCount: Number(instCount),
+        paidInstallmentsCount: Math.max(0, Number(instPaidCount) || 0),
         purchaseDate: instDate,
         creditCardId: instCardId ? Number(instCardId) : null,
         categoryId: instCatId ? Number(instCatId) : null,
@@ -144,6 +147,7 @@ export function CardsTab({
       setInstModalOpen(false);
       setInstDesc('');
       setInstAmount('');
+      setInstPaidCount('0');
       setInstFirstMonth('');
       await onRefresh();
     } catch (err) {
@@ -534,8 +538,8 @@ export function CardsTab({
               className="m-input"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-3 sm:col-span-1">
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
                 Valor total (R$)
               </label>
@@ -560,7 +564,20 @@ export function CardsTab({
                 required
                 value={instCount}
                 onChange={(e) => setInstCount(e.target.value)}
-                className="m-input"
+                className="m-input tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Já pagas
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={Math.max(1, Number(instCount) || 1)}
+                value={instPaidCount}
+                onChange={(e) => setInstPaidCount(e.target.value)}
+                className="m-input tabular-nums"
               />
             </div>
           </div>

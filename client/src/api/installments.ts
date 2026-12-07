@@ -17,8 +17,10 @@ export interface CreateInstallmentPayload {
   description: string;
   totalAmountCents: number;
   installmentCount: number;
+  paidInstallmentsCount?: number;
   purchaseDate: string;
   creditCardId?: number | null;
+  accountId?: number | null;
   categoryId?: number | null;
   firstCompetenceMonth?: string;
   notes?: string | null;

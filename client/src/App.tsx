@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createCategory, type SaveCategoryPayload } from './api/categories';
+import { createInstallmentPurchase, type CreateInstallmentPayload } from './api/installments';
 import { createRecurrence, type SaveRecurrencePayload } from './api/recurrences';
 import {
   createTransaction,
@@ -79,6 +80,11 @@ export default function App() {
 
   async function handleSaveRecurring(payload: SaveRecurrencePayload) {
     await createRecurrence(payload);
+    await reload();
+  }
+
+  async function handleSaveInstallment(payload: CreateInstallmentPayload) {
+    await createInstallmentPurchase(payload);
     await reload();
   }
 
@@ -207,6 +213,7 @@ export default function App() {
         cards={cards}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSaveTransaction}
+        onSubmitInstallment={handleSaveInstallment}
         onSubmitRecurring={handleSaveRecurring}
         onCreateCategory={handleQuickCreateCategory}
       />

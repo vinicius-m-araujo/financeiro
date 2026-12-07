@@ -1,5 +1,6 @@
-import { Repeat } from 'lucide-react';
+import { CreditCard as CardIcon, Repeat } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import type { CreateInstallmentPayload } from '../../api/installments';
 import type { SaveRecurrencePayload } from '../../api/recurrences';
 import type { SaveTransactionPayload } from '../../api/transactions';
 import type {
@@ -14,7 +15,16 @@ import type {
 } from '../../api/types';
 import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
 import { Modal } from '../../components/Modal';
-import { centsToInputValue, parseBrlInputToCents, todayDateKey } from '../../lib/format';
+import {
+  centsToInputValue,
+  formatCents,
+  parseBrlInputToCents,
+  previewInvoiceMonth,
+  shiftMonth,
+  todayDateKey,
+} from '../../lib/format';
+
+type CreationMode = 'single' | 'installment' | 'recurring';
 
 interface TransactionFormModalProps {
   open: boolean;
@@ -27,6 +37,7 @@ interface TransactionFormModalProps {
   cards: CreditCard[];
   onClose: () => void;
   onSubmit: (payload: SaveTransactionPayload, editingId?: number) => Promise<void>;
+  onSubmitInstallment: (payload: CreateInstallmentPayload) => Promise<void>;
   onSubmitRecurring: (payload: SaveRecurrencePayload) => Promise<void>;
   onCreateCategory: (payload: {
     name: string;
@@ -46,11 +57,13 @@ export function TransactionFormModal({
   cards,
   onClose,
   onSubmit,
+  onSubmitInstallment,
   onSubmitRecurring,
   onCreateCategory,
 }: TransactionFormModalProps) {
   const [description, setDescription] = useState('');
   const [type, setType] = useState<TransactionType>(presetType);
+  const [mode, setMode] = useState<CreationMode>(presetRecurring ? 'recurring' : 'single');
   const [amountInput, setAmountInput] = useState('');
   const [transactionDate, setTransactionDate] = useState(todayDateKey);
   const [competenceMonth, setCompetenceMonth] = useState(defaultMonth);
@@ -59,9 +72,16 @@ export function TransactionFormModal({
   const [accountId, setAccountId] = useState<string>('');
   const [creditCardId, setCreditCardId] = useState<string>('');
   const [notes, setNotes] = useState('');
-  const [isRecurring, setIsRecurring] = useState(presetRecurring);
+
+  // Parcelamento
+  const [installmentCount, setInstallmentCount] = useState('3');
+  const [paidInstallmentsCount, setPaidInstallmentsCount] = useState('0');
+  const [alignPaidInPast, setAlignPaidInPast] = useState(true);
+
+  // Recorrência
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
   const [endMonth, setEndMonth] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +91,7 @@ export function TransactionFormModal({
     if (editing) {
       setDescription(editing.description);
       setType(editing.type);
+      setMode('single');
       setAmountInput(centsToInputValue(editing.amountCents));
       setTransactionDate(editing.transactionDate);
       setCompetenceMonth(editing.competenceMonth);
@@ -79,12 +100,10 @@ export function TransactionFormModal({
       setAccountId(editing.accountId ? String(editing.accountId) : '');
       setCreditCardId(editing.creditCardId ? String(editing.creditCardId) : '');
       setNotes(editing.notes ?? '');
-      setIsRecurring(false);
-      setFrequency('monthly');
-      setEndMonth('');
     } else {
       setDescription('');
       setType(presetType);
+      setMode(presetRecurring ? 'recurring' : 'single');
       setAmountInput('');
       const today = todayDateKey();
       setTransactionDate(today.startsWith(defaultMonth) ? today : `${defaultMonth}-01`);
@@ -94,11 +113,27 @@ export function TransactionFormModal({
       setAccountId('');
       setCreditCardId('');
       setNotes('');
-      setIsRecurring(presetRecurring);
+      setInstallmentCount('3');
+      setPaidInstallmentsCount('0');
+      setAlignPaidInPast(true);
       setFrequency('monthly');
       setEndMonth('');
     }
   }, [open, editing, defaultMonth, presetType, presetRecurring]);
+
+  const parsedTotalCents = parseBrlInputToCents(amountInput) ?? 0;
+  const totalInstNum = Math.max(1, Number(installmentCount) || 1);
+  const paidInstNum = Math.min(totalInstNum, Math.max(0, Number(paidInstallmentsCount) || 0));
+
+  const selectedCard = creditCardId ? cards.find((c) => c.id === Number(creditCardId)) : null;
+  const baseFirstMonth =
+    selectedCard && mode === 'installment'
+      ? previewInvoiceMonth(transactionDate, selectedCard.closingDay)
+      : competenceMonth;
+  const effectiveFirstMonth =
+    paidInstNum > 0 && paidInstNum < totalInstNum && alignPaidInPast
+      ? shiftMonth(competenceMonth, -paidInstNum)
+      : baseFirstMonth;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -110,9 +145,20 @@ export function TransactionFormModal({
       return;
     }
 
+    if (mode === 'installment') {
+      if (!Number.isInteger(totalInstNum) || totalInstNum < 1 || totalInstNum > 120) {
+        setError('O número de parcelas deve estar entre 1 e 120.');
+        return;
+      }
+      if (paidInstNum < 0 || paidInstNum > totalInstNum) {
+        setError('A quantidade de parcelas já pagas não pode ser maior que o total.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      if (!editing && isRecurring) {
+      if (!editing && mode === 'recurring') {
         const day = Number(transactionDate.slice(8, 10)) || 1;
         await onSubmitRecurring({
           description: description.trim(),
@@ -126,6 +172,19 @@ export function TransactionFormModal({
           startMonth: competenceMonth,
           endMonth: endMonth.trim() || null,
           initialStatus: status,
+        });
+      } else if (!editing && mode === 'installment') {
+        await onSubmitInstallment({
+          description: description.trim(),
+          totalAmountCents: amountCents,
+          installmentCount: totalInstNum,
+          paidInstallmentsCount: paidInstNum,
+          purchaseDate: transactionDate,
+          creditCardId: creditCardId ? Number(creditCardId) : null,
+          accountId: accountId ? Number(accountId) : null,
+          categoryId: categoryId ? Number(categoryId) : null,
+          firstCompetenceMonth: effectiveFirstMonth,
+          notes: notes.trim() || null,
         });
       } else {
         await onSubmit(
@@ -159,9 +218,11 @@ export function TransactionFormModal({
       title={
         editing
           ? 'Editar lançamento'
-          : isRecurring
-            ? 'Novo gasto / entrada recorrente'
-            : 'Novo lançamento'
+          : mode === 'recurring'
+            ? 'Novo lançamento recorrente'
+            : mode === 'installment'
+              ? 'Nova compra parcelada'
+              : 'Novo lançamento'
       }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -195,7 +256,10 @@ export function TransactionFormModal({
           </button>
           <button
             type="button"
-            onClick={() => setType('income')}
+            onClick={() => {
+              setType('income');
+              if (mode === 'installment') setMode('single');
+            }}
             className="min-h-[40px] rounded-[10px] text-sm font-semibold transition-colors"
             style={{
               backgroundColor: type === 'income' ? 'var(--m-primary)' : 'transparent',
@@ -206,6 +270,53 @@ export function TransactionFormModal({
           </button>
         </div>
 
+        {!editing && (
+          <div
+            className={`grid gap-1.5 rounded-[12px] p-1 ${
+              type === 'expense' ? 'grid-cols-3' : 'grid-cols-2'
+            }`}
+            style={{ backgroundColor: 'var(--m-surface-card-hover)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setMode('single')}
+              className="min-h-[36px] rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor: mode === 'single' ? 'var(--m-surface-card)' : 'transparent',
+                color: mode === 'single' ? 'var(--m-text-primary)' : 'var(--m-text-secondary)',
+              }}
+            >
+              À vista
+            </button>
+            {type === 'expense' && (
+              <button
+                type="button"
+                onClick={() => setMode('installment')}
+                className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-[10px] text-xs font-semibold transition-colors"
+                style={{
+                  backgroundColor: mode === 'installment' ? 'var(--m-primary)' : 'transparent',
+                  color: mode === 'installment' ? 'var(--m-on-primary)' : 'var(--m-text-secondary)',
+                }}
+              >
+                <CardIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Parcelada
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMode('recurring')}
+              className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor: mode === 'recurring' ? 'var(--m-primary)' : 'transparent',
+                color: mode === 'recurring' ? 'var(--m-on-primary)' : 'var(--m-text-secondary)',
+              }}
+            >
+              <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
+              Recorrente
+            </button>
+          </div>
+        )}
+
         <div>
           <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
             Descrição
@@ -215,7 +326,13 @@ export function TransactionFormModal({
             required
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder={isRecurring ? 'Ex: Aluguel, Internet, Salário...' : 'Ex: Supermercado, Salário...'}
+            placeholder={
+              mode === 'recurring'
+                ? 'Ex: Aluguel, Internet, Salário...'
+                : mode === 'installment'
+                  ? 'Ex: Geladeira, Celular, Curso...'
+                  : 'Ex: Supermercado, Salário...'
+            }
             className="m-input"
           />
         </div>
@@ -223,7 +340,7 @@ export function TransactionFormModal({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Valor (R$)
+              {mode === 'installment' ? 'Valor total (R$)' : 'Valor (R$)'}
             </label>
             <input
               type="text"
@@ -236,25 +353,103 @@ export function TransactionFormModal({
             />
           </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {isRecurring ? 'Status neste mês' : 'Status'}
-            </label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TransactionStatus)}
-              className="m-input"
-            >
-              <option value="paid">{type === 'income' ? 'Recebido' : 'Pago'}</option>
-              <option value="pending">Pendente / Previsto</option>
-            </select>
-          </div>
+          {mode === 'installment' ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                  Parcelas
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  required
+                  value={installmentCount}
+                  onChange={(e) => setInstallmentCount(e.target.value)}
+                  className="m-input tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                  Já pagas
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={totalInstNum}
+                  value={paidInstallmentsCount}
+                  onChange={(e) => setPaidInstallmentsCount(e.target.value)}
+                  className="m-input tabular-nums"
+                />
+              </div>
+            </div>
+          ) : (
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                {mode === 'recurring' ? 'Status neste mês' : 'Status'}
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as TransactionStatus)}
+                className="m-input"
+              >
+                <option value="paid">{type === 'income' ? 'Recebido' : 'Pago'}</option>
+                <option value="pending">Pendente / Previsto</option>
+              </select>
+            </div>
+          )}
         </div>
+
+        {!editing && mode === 'installment' && (
+          <div
+            className="space-y-2 rounded-2xl border p-3.5 text-xs"
+            style={{
+              borderColor: 'var(--m-primary)',
+              backgroundColor: 'var(--m-primary-container)',
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+              <span>
+                {totalInstNum}x de ~{formatCents(Math.round(parsedTotalCents / totalInstNum))}
+              </span>
+              <span className="text-[var(--m-text-secondary)]">
+                1ª parcela: {effectiveFirstMonth} · Última:{' '}
+                {shiftMonth(effectiveFirstMonth, totalInstNum - 1)}
+              </span>
+            </div>
+
+            {paidInstNum > 0 && (
+              <>
+                <p className="text-[var(--m-text-secondary)]">
+                  {paidInstNum === totalInstNum
+                    ? `Todas as ${totalInstNum} parcelas serão registradas como pagas.`
+                    : `Parcelas 1/${totalInstNum} a ${paidInstNum}/${totalInstNum} pagas · ${paidInstNum + 1}/${totalInstNum} a ${totalInstNum}/${totalInstNum} pendentes (${shiftMonth(effectiveFirstMonth, paidInstNum)} a ${shiftMonth(effectiveFirstMonth, totalInstNum - 1)}).`}
+                </p>
+                {paidInstNum < totalInstNum && (
+                  <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--m-text-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={alignPaidInPast}
+                      onChange={(e) => setAlignPaidInPast(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--m-primary)]"
+                    />
+                    Parcelas já pagas foram em meses anteriores (próxima pendente em{' '}
+                    {competenceMonth})
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {isRecurring ? 'Data / Dia de vencimento' : 'Data'}
+              {mode === 'recurring'
+                ? 'Data / Dia de vencimento'
+                : mode === 'installment'
+                  ? 'Data da compra'
+                  : 'Data'}
             </label>
             <input
               type="date"
@@ -267,7 +462,11 @@ export function TransactionFormModal({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {isRecurring ? 'Mês inicial' : 'Competência (fatura/mês)'}
+              {mode === 'recurring'
+                ? 'Mês inicial'
+                : mode === 'installment' && paidInstNum > 0 && paidInstNum < totalInstNum && alignPaidInPast
+                  ? 'Mês da próxima parcela'
+                  : 'Competência (fatura/mês)'}
             </label>
             <input
               type="month"
@@ -327,67 +526,48 @@ export function TransactionFormModal({
           )}
         </div>
 
-        {!editing && (
+        {!editing && mode === 'recurring' && (
           <div
-            className="rounded-2xl border p-3.5"
+            className="space-y-3 rounded-2xl border p-3.5"
             style={{
-              borderColor: isRecurring ? 'var(--m-primary)' : 'var(--m-border)',
-              backgroundColor: isRecurring
-                ? 'var(--m-primary-container)'
-                : 'var(--m-surface-card-hover)',
+              borderColor: 'var(--m-primary)',
+              backgroundColor: 'var(--m-primary-container)',
             }}
           >
-            <label className="flex cursor-pointer items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-xs font-semibold">
-                <Repeat className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-                Repetir automaticamente (gasto/entrada recorrente)
-              </span>
-              <input
-                type="checkbox"
-                checked={isRecurring}
-                onChange={(e) => setIsRecurring(e.target.checked)}
-                className="h-4 w-4 accent-[var(--m-primary)]"
-              />
-            </label>
-
-            {isRecurring && (
-              <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
-                      Frequência
-                    </label>
-                    <select
-                      value={frequency}
-                      onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
-                      className="m-input"
-                    >
-                      <option value="monthly">Mensal (todo mês)</option>
-                      <option value="yearly">Anual</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
-                      Mês final (opcional)
-                    </label>
-                    <input
-                      type="month"
-                      value={endMonth}
-                      onChange={(e) => setEndMonth(e.target.value)}
-                      className="m-input"
-                    />
-                  </div>
-                </div>
-                <p className="text-[11px] text-[var(--m-text-secondary)]">
-                  Será lançado em <strong>{competenceMonth}</strong> e aparecerá automaticamente ao
-                  avançar para os próximos meses.
-                </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
+                  Frequência
+                </label>
+                <select
+                  value={frequency}
+                  onChange={(e) => setFrequency(e.target.value as RecurrenceFrequency)}
+                  className="m-input"
+                >
+                  <option value="monthly">Mensal (todo mês)</option>
+                  <option value="yearly">Anual</option>
+                </select>
               </div>
-            )}
+              <div>
+                <label className="mb-1 block text-[11px] font-medium text-[var(--m-text-secondary)]">
+                  Mês final (opcional)
+                </label>
+                <input
+                  type="month"
+                  value={endMonth}
+                  onChange={(e) => setEndMonth(e.target.value)}
+                  className="m-input"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-[var(--m-text-secondary)]">
+              Será lançado em <strong>{competenceMonth}</strong> e aparecerá automaticamente ao
+              avançar para os próximos meses.
+            </p>
           </div>
         )}
 
-        {!isRecurring && (
+        {mode !== 'recurring' && (
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Observações (opcional)
@@ -411,9 +591,11 @@ export function TransactionFormModal({
               ? 'Salvando...'
               : editing
                 ? 'Salvar alterações'
-                : isRecurring
+                : mode === 'recurring'
                   ? 'Salvar recorrência'
-                  : 'Adicionar'}
+                  : mode === 'installment'
+                    ? `Gerar ${totalInstNum} parcelas`
+                    : 'Adicionar'}
           </button>
         </div>
       </form>

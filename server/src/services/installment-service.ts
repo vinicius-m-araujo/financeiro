@@ -1,6 +1,7 @@
 import { buildInstallmentSchedule } from '../domain/credit-card.js';
 import { NotFoundError, ValidationError } from '../domain/errors.js';
 import type { InstallmentGroupRecord, TransactionRecord, TransactionSource } from '../domain/types.js';
+import type { AccountReader } from '../repositories/ports/account-repository.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type { InstallmentRepository } from '../repositories/ports/installment-repository.js';
@@ -9,8 +10,10 @@ export interface CreateInstallmentPurchaseInput {
   description: string;
   totalAmountCents: number;
   installmentCount: number;
+  paidInstallmentsCount?: number;
   purchaseDate: string;
   creditCardId?: number | null;
+  accountId?: number | null;
   categoryId?: number | null;
   firstCompetenceMonth?: string;
   source?: TransactionSource;
@@ -22,6 +25,7 @@ export class InstallmentService {
     private readonly repo: InstallmentRepository,
     private readonly cardReader: CreditCardReader,
     private readonly categoryReader: CategoryReader,
+    private readonly accountReader?: AccountReader,
   ) {}
 
   listGroups(): InstallmentGroupRecord[] {
@@ -52,9 +56,15 @@ export class InstallmentService {
       throw new NotFoundError('Categoria informada não encontrada.');
     }
 
+    const accountId = input.accountId ?? null;
+    if (accountId !== null && this.accountReader && !this.accountReader.findById(accountId)) {
+      throw new NotFoundError('Conta informada não encontrada.');
+    }
+
     const schedule = buildInstallmentSchedule({
       totalAmountCents: input.totalAmountCents,
       installmentCount: input.installmentCount,
+      paidInstallmentsCount: input.paidInstallmentsCount,
       purchaseDate: input.purchaseDate,
       closingDay,
       firstCompetenceMonth: input.firstCompetenceMonth,
@@ -66,9 +76,9 @@ export class InstallmentService {
       amountCents: item.amountCents,
       transactionDate: input.purchaseDate,
       competenceMonth: item.competenceMonth,
-      status: 'pending' as const,
+      status: item.status,
       categoryId,
-      accountId: null,
+      accountId,
       creditCardId,
       installmentNumber: item.installmentNumber,
       source: input.source ?? 'manual',

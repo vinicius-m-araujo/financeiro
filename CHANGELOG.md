@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- Modo **Parcelada** integrado ao modal de criação de transações (com número de parcelas, quantidade já paga, alinhamento opcional de parcelas já pagas em meses anteriores e suporte também em Cartões).
 - Criação rápida de categoria inline (com nome e cor) dentro do modal de criação/edição de transações, compras parceladas, planos de compra e regras recorrentes (`CategorySelectWithCreate`).
 - Criação rápida de gastos/entradas recorrentes (ex.: Aluguel) direto no modal de lançamento e via atalho *Gasto recorrente* na Visão geral e no Extrato.
 - Materialização automática e idempotente de regras recorrentes ao abrir o mês inicial ou avançar para os próximos meses (com suporte em `recurring_skips` ao remover uma única ocorrência mensal).
