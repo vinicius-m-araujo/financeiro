@@ -26,14 +26,14 @@ const context: MessageParseContext = {
 };
 
 describe('parseQuickMessage', () => {
-  it('interpreta despesa simples com vírgula decimal e infere categoria', () => {
+  it('interpreta despesa simples com vírgula decimal como pendente e infere categoria', () => {
     const parsed = parseQuickMessage('almoço 35,90', context);
     assert.deepEqual(parsed, {
       description: 'Almoço',
       type: 'expense',
       amountCents: 3590,
       transactionDate: '2026-12-24',
-      status: 'paid',
+      status: 'pending',
       installmentCount: 1,
       categoryId: 2,
       accountId: null,

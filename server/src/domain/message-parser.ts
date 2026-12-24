@@ -469,7 +469,7 @@ export function parseQuickMessage(rawText: string, context: MessageParseContext)
   const categoryId = detectCategoryId(originalNormalized, type, context.categories);
 
   const status: TransactionStatus =
-    statusStep.status ?? (cardMatch.entity ? 'pending' : 'paid');
+    statusStep.status ?? (type === 'expense' ? 'pending' : 'paid');
 
   return {
     description,

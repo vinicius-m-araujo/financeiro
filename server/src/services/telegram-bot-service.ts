@@ -1,12 +1,18 @@
 import type { Clock } from '../domain/clock.js';
 import { DomainError } from '../domain/errors.js';
 import { parseQuickMessage } from '../domain/message-parser.js';
+import type {
+  CategoryRecord,
+  TransactionRecord,
+} from '../domain/types.js';
 import type { AccountReader } from '../repositories/ports/account-repository.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
 import type {
   TelegramBotClient,
   TelegramCallbackQuery,
+  TelegramInlineKeyboardButton,
+  TelegramInlineKeyboardMarkup,
   TelegramMessage,
   TelegramUpdate,
 } from '../repositories/ports/telegram-client.js';
@@ -180,15 +186,33 @@ export class TelegramBotService {
     }
 
     const data = query.data ?? '';
-    const match = data.match(/^undo:(tx|group):(\d+)$/);
-    if (!match) {
-      await this.client.answerCallbackQuery(query.id);
+    const undoMatch = data.match(/^undo:(tx|group):(\d+)$/);
+    if (undoMatch) {
+      await this.handleUndoCallback(query, chatId, undoMatch[1] as 'tx' | 'group', Number(undoMatch[2]));
       return;
     }
 
-    const kind = match[1] as 'tx' | 'group';
-    const id = Number(match[2]);
+    const statusMatch = data.match(/^status:tx:(\d+):(paid|pending)$/);
+    if (statusMatch) {
+      await this.handleStatusCallback(query, chatId, Number(statusMatch[1]), statusMatch[2] as 'paid' | 'pending');
+      return;
+    }
 
+    const categoryMatch = data.match(/^cat:tx:(\d+):(\d+)$/);
+    if (categoryMatch) {
+      await this.handleCategoryCallback(query, chatId, Number(categoryMatch[1]), Number(categoryMatch[2]));
+      return;
+    }
+
+    await this.client.answerCallbackQuery(query.id);
+  }
+
+  private async handleUndoCallback(
+    query: TelegramCallbackQuery,
+    chatId: string,
+    kind: 'tx' | 'group',
+    id: number,
+  ): Promise<void> {
     try {
       this.performUndo(kind, id);
       const last = this.lastActionByChat.get(chatId);
@@ -201,11 +225,61 @@ export class TelegramBotService {
         await this.client.editMessageText(
           chatId,
           query.message.message_id,
-          `↩️ Lançamento desfeito com sucesso.`,
+          '↩️ Lançamento desfeito com sucesso.',
         );
       }
     } catch (err) {
       const msg = err instanceof DomainError ? err.message : 'Não foi possível desfazer este lançamento.';
+      await this.client.answerCallbackQuery(query.id, msg);
+    }
+  }
+
+  private async handleStatusCallback(
+    query: TelegramCallbackQuery,
+    chatId: string,
+    txId: number,
+    status: 'paid' | 'pending',
+  ): Promise<void> {
+    try {
+      const updated = this.transactionService.updateStatus(txId, status);
+      const label = status === 'paid' ? 'Pago' : 'Pendente';
+      await this.client.answerCallbackQuery(query.id, `Status atualizado: ${label}`);
+      if (query.message) {
+        const categories = this.categoryReader.list();
+        await this.client.editMessageText(
+          chatId,
+          query.message.message_id,
+          this.buildTransactionMessage(updated, categories),
+          { replyMarkup: this.buildTransactionKeyboard(updated, categories) },
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Não foi possível atualizar o status.';
+      await this.client.answerCallbackQuery(query.id, msg);
+    }
+  }
+
+  private async handleCategoryCallback(
+    query: TelegramCallbackQuery,
+    chatId: string,
+    txId: number,
+    categoryId: number,
+  ): Promise<void> {
+    try {
+      const updated = this.transactionService.update(txId, { categoryId, applyToFuture: false });
+      const categories = this.categoryReader.list();
+      const catName = categories.find((c) => c.id === categoryId)?.name ?? 'Atualizada';
+      await this.client.answerCallbackQuery(query.id, `Categoria: ${catName}`);
+      if (query.message) {
+        await this.client.editMessageText(
+          chatId,
+          query.message.message_id,
+          this.buildTransactionMessage(updated, categories),
+          { replyMarkup: this.buildTransactionKeyboard(updated, categories) },
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Não foi possível atualizar a categoria.';
       await this.client.answerCallbackQuery(query.id, msg);
     }
   }
@@ -330,29 +404,75 @@ export class TelegramBotService {
         description: `${parsed.description} (${formatCentsBrl(parsed.amountCents)})`,
       });
 
-      const label = parsed.type === 'income' ? 'Entrada lançada' : 'Despesa lançada';
-      const statusLabel = parsed.status === 'paid' ? 'Pago' : 'Pendente';
-      const confirmation = [
-        `✅ ${label}`,
-        `• Descrição: ${parsed.description}`,
-        `• Valor: ${formatCentsBrl(parsed.amountCents)}`,
-        `• Categoria: ${categoryName}`,
-        cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
-        `• Data: ${formatDateBr(parsed.transactionDate)} (comp. ${created.competenceMonth})`,
-        `• Status: ${statusLabel}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      await this.client.sendMessage(chatId, confirmation, {
-        replyMarkup: {
-          inline_keyboard: [[{ text: '↩️ Desfazer', callback_data: `undo:tx:${created.id}` }]],
-        },
+      await this.client.sendMessage(chatId, this.buildTransactionMessage(created, categories), {
+        replyMarkup: this.buildTransactionKeyboard(created, categories),
       });
     } catch (err) {
       const msg = err instanceof DomainError ? err.message : 'Erro inesperado ao registrar o lançamento.';
       await this.client.sendMessage(chatId, `⚠️ ${msg}`);
     }
+  }
+
+  private buildTransactionMessage(tx: TransactionRecord, categories: CategoryRecord[]): string {
+    const categoryName = categories.find((c) => c.id === tx.categoryId)?.name ?? 'Sem categoria';
+    const cardName = tx.creditCardId
+      ? this.creditCardReader.findById(tx.creditCardId)?.name ?? null
+      : null;
+    const accountName = tx.accountId
+      ? this.accountReader.findById(tx.accountId)?.name ?? null
+      : null;
+    const label = tx.type === 'income' ? 'Entrada lançada' : 'Despesa lançada';
+    const statusLabel = tx.status === 'paid' ? 'Pago' : 'Pendente';
+
+    const lines = [
+      `✅ ${label}`,
+      `• Descrição: ${tx.description}`,
+      `• Valor: ${formatCentsBrl(tx.amountCents)}`,
+      `• Categoria: ${categoryName}`,
+      cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
+      `• Data: ${formatDateBr(tx.transactionDate)} (comp. ${tx.competenceMonth})`,
+      `• Status: ${statusLabel}`,
+      '',
+      tx.type === 'expense'
+        ? 'Foi pago ou não? Escolha o status e a categoria abaixo:'
+        : 'Confirme o status e a categoria abaixo:',
+    ];
+
+    return lines.filter((line) => line !== null).join('\n');
+  }
+
+  private buildTransactionKeyboard(
+    tx: TransactionRecord,
+    categories: CategoryRecord[],
+  ): TelegramInlineKeyboardMarkup {
+    const statusRow: TelegramInlineKeyboardButton[] = [
+      {
+        text: `${tx.status === 'paid' ? '✓ ' : ''}✅ Pago`,
+        callback_data: `status:tx:${tx.id}:paid`,
+      },
+      {
+        text: `${tx.status === 'pending' ? '✓ ' : ''}⏳ Pendente`,
+        callback_data: `status:tx:${tx.id}:pending`,
+      },
+    ];
+
+    const compatible = categories.filter((c) => c.type === 'both' || c.type === tx.type);
+    const categoryRows: TelegramInlineKeyboardButton[][] = [];
+    for (let i = 0; i < compatible.length; i += 2) {
+      const pair = compatible.slice(i, i + 2).map((cat) => ({
+        text: `${tx.categoryId === cat.id ? '✓ ' : ''}${cat.name}`,
+        callback_data: `cat:tx:${tx.id}:${cat.id}`,
+      }));
+      categoryRows.push(pair);
+    }
+
+    return {
+      inline_keyboard: [
+        statusRow,
+        ...categoryRows,
+        [{ text: '↩️ Desfazer', callback_data: `undo:tx:${tx.id}` }],
+      ],
+    };
   }
 
   private buildHelpText(): string {

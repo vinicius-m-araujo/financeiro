@@ -43,7 +43,12 @@ class FakeTelegramClient implements TelegramBotClient {
   private msgSeq = 1;
   readonly sentMessages: SentMessage[] = [];
   readonly callbackAnswers: Array<{ id: string; text?: string }> = [];
-  readonly editedMessages: Array<{ chatId: string; messageId: number; text: string }> = [];
+  readonly editedMessages: Array<{
+    chatId: string;
+    messageId: number;
+    text: string;
+    options?: SendMessageOptions;
+  }> = [];
 
   async getUpdates() {
     return [];
@@ -59,8 +64,13 @@ class FakeTelegramClient implements TelegramBotClient {
     this.callbackAnswers.push({ id: callbackQueryId, text });
   }
 
-  async editMessageText(chatId: string, messageId: number, text: string) {
-    this.editedMessages.push({ chatId, messageId, text });
+  async editMessageText(
+    chatId: string,
+    messageId: number,
+    text: string,
+    options?: SendMessageOptions,
+  ) {
+    this.editedMessages.push({ chatId, messageId, text, options });
   }
 }
 
@@ -277,22 +287,49 @@ describe('TelegramBotService', () => {
     assert.equal(txRepo.items.length, 1);
     assert.equal(txRepo.items[0].source, 'telegram');
     assert.equal(txRepo.items[0].amountCents, 3590);
+    assert.equal(txRepo.items[0].status, 'pending');
     assert.equal(txRepo.items[0].categoryId, 1);
 
-    const button = client.sentMessages[0].options?.replyMarkup?.inline_keyboard[0][0];
-    assert.equal(button?.callback_data, `undo:tx:${txRepo.items[0].id}`);
+    const rows = client.sentMessages[0].options?.replyMarkup?.inline_keyboard ?? [];
+    const paidBtn = rows[0].find((b) => b.callback_data === `status:tx:${txRepo.items[0].id}:paid`);
+    const comprasBtn = rows.flat().find((b) => b.callback_data === `cat:tx:${txRepo.items[0].id}:2`);
+    const undoBtn = rows.flat().find((b) => b.callback_data === `undo:tx:${txRepo.items[0].id}`);
+    assert.ok(paidBtn);
+    assert.ok(comprasBtn);
+    assert.ok(undoBtn);
 
     await bot.handleUpdate({
       update_id: 2,
       callback_query: {
-        id: 'cb1',
-        data: button!.callback_data,
+        id: 'cb-paid',
+        data: paidBtn!.callback_data,
+        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
+      },
+    });
+    assert.equal(txRepo.items[0].status, 'paid');
+    assert.ok(client.editedMessages[0].options?.replyMarkup);
+
+    await bot.handleUpdate({
+      update_id: 3,
+      callback_query: {
+        id: 'cb-cat',
+        data: comprasBtn!.callback_data,
+        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
+      },
+    });
+    assert.equal(txRepo.items[0].categoryId, 2);
+
+    await bot.handleUpdate({
+      update_id: 4,
+      callback_query: {
+        id: 'cb-undo',
+        data: undoBtn!.callback_data,
         message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
       },
     });
 
     assert.equal(txRepo.items.length, 0);
-    assert.equal(client.callbackAnswers[0].text, 'Lançamento desfeito!');
+    assert.equal(client.callbackAnswers[2].text, 'Lançamento desfeito!');
   });
 
   it('cria compra parcelada respeitando fechamento do cartão e desfaz com /desfazer', async () => {

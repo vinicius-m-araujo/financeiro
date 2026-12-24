@@ -39,5 +39,10 @@ export interface TelegramBotClient {
     options?: SendMessageOptions,
   ): Promise<{ messageId: number }>;
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<void>;
-  editMessageText(chatId: string, messageId: number, text: string): Promise<void>;
+  editMessageText(
+    chatId: string,
+    messageId: number,
+    text: string,
+    options?: SendMessageOptions,
+  ): Promise<void>;
 }

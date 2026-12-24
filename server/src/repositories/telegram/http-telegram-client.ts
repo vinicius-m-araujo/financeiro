@@ -74,11 +74,17 @@ export class HttpTelegramBotClient implements TelegramBotClient {
     });
   }
 
-  async editMessageText(chatId: string, messageId: number, text: string): Promise<void> {
+  async editMessageText(
+    chatId: string,
+    messageId: number,
+    text: string,
+    options?: SendMessageOptions,
+  ): Promise<void> {
     await this.request('editMessageText', {
       chat_id: chatId,
       message_id: messageId,
       text,
+      ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
     });
   }
 }
