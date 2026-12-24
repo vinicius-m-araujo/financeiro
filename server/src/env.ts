@@ -1,4 +1,10 @@
+import fs from 'node:fs';
 import path from 'node:path';
+
+const rootEnvPath = path.resolve(import.meta.dirname, '../../.env');
+if (fs.existsSync(rootEnvPath) && typeof process.loadEnvFile === 'function') {
+  process.loadEnvFile(rootEnvPath);
+}
 
 const databasePath = path.resolve(
   process.env.DATABASE_PATH ?? path.resolve(import.meta.dirname, '../../../data/financeiro.db'),
