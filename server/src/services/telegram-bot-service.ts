@@ -243,14 +243,14 @@ export class TelegramBotService {
     try {
       const updated = this.transactionService.updateStatus(txId, status);
       const label = status === 'paid' ? 'Pago' : 'Pendente';
-      await this.client.answerCallbackQuery(query.id, `Status atualizado: ${label}`);
+      await this.client.answerCallbackQuery(query.id, `Status: ${label}`);
       if (query.message) {
         const categories = this.categoryReader.list();
         await this.client.editMessageText(
           chatId,
           query.message.message_id,
-          this.buildTransactionMessage(updated, categories),
-          { replyMarkup: this.buildTransactionKeyboard(updated, categories) },
+          this.buildTransactionMessage(updated, categories, 'category'),
+          { replyMarkup: this.buildCategoryKeyboard(updated, categories) },
         );
       }
     } catch (err) {
@@ -274,8 +274,7 @@ export class TelegramBotService {
         await this.client.editMessageText(
           chatId,
           query.message.message_id,
-          this.buildTransactionMessage(updated, categories),
-          { replyMarkup: this.buildTransactionKeyboard(updated, categories) },
+          `${this.buildTransactionMessage(updated, categories, 'done')}\n\n${this.buildHealthSummaryText(updated.competenceMonth)}`,
         );
       }
     } catch (err) {
@@ -404,16 +403,22 @@ export class TelegramBotService {
         description: `${parsed.description} (${formatCentsBrl(parsed.amountCents)})`,
       });
 
-      await this.client.sendMessage(chatId, this.buildTransactionMessage(created, categories), {
-        replyMarkup: this.buildTransactionKeyboard(created, categories),
-      });
+      await this.client.sendMessage(
+        chatId,
+        this.buildTransactionMessage(created, categories, 'status'),
+        { replyMarkup: this.buildStatusKeyboard(created) },
+      );
     } catch (err) {
       const msg = err instanceof DomainError ? err.message : 'Erro inesperado ao registrar o lançamento.';
       await this.client.sendMessage(chatId, `⚠️ ${msg}`);
     }
   }
 
-  private buildTransactionMessage(tx: TransactionRecord, categories: CategoryRecord[]): string {
+  private buildTransactionMessage(
+    tx: TransactionRecord,
+    categories: CategoryRecord[],
+    step: 'status' | 'category' | 'done',
+  ): string {
     const categoryName = categories.find((c) => c.id === tx.categoryId)?.name ?? 'Sem categoria';
     const cardName = tx.creditCardId
       ? this.creditCardReader.findById(tx.creditCardId)?.name ?? null
@@ -424,6 +429,15 @@ export class TelegramBotService {
     const label = tx.type === 'income' ? 'Entrada lançada' : 'Despesa lançada';
     const statusLabel = tx.status === 'paid' ? 'Pago' : 'Pendente';
 
+    const promptLine =
+      step === 'status'
+        ? tx.type === 'expense'
+          ? 'Foi pago ou não?'
+          : 'Já foi recebido?'
+        : step === 'category'
+          ? 'Agora escolha a categoria:'
+          : null;
+
     const lines = [
       `✅ ${label}`,
       `• Descrição: ${tx.description}`,
@@ -432,30 +446,29 @@ export class TelegramBotService {
       cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
       `• Data: ${formatDateBr(tx.transactionDate)} (comp. ${tx.competenceMonth})`,
       `• Status: ${statusLabel}`,
-      '',
-      tx.type === 'expense'
-        ? 'Foi pago ou não? Escolha o status e a categoria abaixo:'
-        : 'Confirme o status e a categoria abaixo:',
+      promptLine ? '' : null,
+      promptLine,
     ];
 
     return lines.filter((line) => line !== null).join('\n');
   }
 
-  private buildTransactionKeyboard(
+  private buildStatusKeyboard(tx: TransactionRecord): TelegramInlineKeyboardMarkup {
+    return {
+      inline_keyboard: [
+        [
+          { text: '✅ Pago', callback_data: `status:tx:${tx.id}:paid` },
+          { text: '⏳ Pendente', callback_data: `status:tx:${tx.id}:pending` },
+        ],
+        [{ text: '↩️ Desfazer', callback_data: `undo:tx:${tx.id}` }],
+      ],
+    };
+  }
+
+  private buildCategoryKeyboard(
     tx: TransactionRecord,
     categories: CategoryRecord[],
   ): TelegramInlineKeyboardMarkup {
-    const statusRow: TelegramInlineKeyboardButton[] = [
-      {
-        text: `${tx.status === 'paid' ? '✓ ' : ''}✅ Pago`,
-        callback_data: `status:tx:${tx.id}:paid`,
-      },
-      {
-        text: `${tx.status === 'pending' ? '✓ ' : ''}⏳ Pendente`,
-        callback_data: `status:tx:${tx.id}:pending`,
-      },
-    ];
-
     const compatible = categories.filter((c) => c.type === 'both' || c.type === tx.type);
     const categoryRows: TelegramInlineKeyboardButton[][] = [];
     for (let i = 0; i < compatible.length; i += 2) {
@@ -468,11 +481,35 @@ export class TelegramBotService {
 
     return {
       inline_keyboard: [
-        statusRow,
         ...categoryRows,
         [{ text: '↩️ Desfazer', callback_data: `undo:tx:${tx.id}` }],
       ],
     };
+  }
+
+  private buildHealthSummaryText(month: string): string {
+    const { summary } = this.overviewService.getMonthlyOverview(month);
+    const income = summary.projectedIncomeCents;
+    const balance = summary.projectedBalanceCents;
+
+    let healthLabel: string;
+    if (balance < 0) {
+      healthLabel = '🔴 Alerta: projeção do mês está no negativo.';
+    } else if (income > 0 && balance / income >= 0.2) {
+      healthLabel = '🟢 Saudável: boa folga projetada no mês.';
+    } else {
+      healthLabel = '🟡 Atenção: margem apertada no mês.';
+    }
+
+    return [
+      `🩺 Saúde financeira (${month})`,
+      healthLabel,
+      `• Sobra realizada: ${formatCentsBrl(summary.realizedBalanceCents)}`,
+      `• Sobra projetada: ${formatCentsBrl(summary.projectedBalanceCents)}`,
+      `• Saídas projetadas: ${formatCentsBrl(summary.projectedExpenseCents)}`,
+      '',
+      'Se precisar remover, use /desfazer.',
+    ].join('\n');
   }
 
   private buildHelpText(): string {

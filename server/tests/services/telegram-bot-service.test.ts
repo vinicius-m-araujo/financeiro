@@ -290,13 +290,13 @@ describe('TelegramBotService', () => {
     assert.equal(txRepo.items[0].status, 'pending');
     assert.equal(txRepo.items[0].categoryId, 1);
 
-    const rows = client.sentMessages[0].options?.replyMarkup?.inline_keyboard ?? [];
-    const paidBtn = rows[0].find((b) => b.callback_data === `status:tx:${txRepo.items[0].id}:paid`);
-    const comprasBtn = rows.flat().find((b) => b.callback_data === `cat:tx:${txRepo.items[0].id}:2`);
-    const undoBtn = rows.flat().find((b) => b.callback_data === `undo:tx:${txRepo.items[0].id}`);
+    const statusRows = client.sentMessages[0].options?.replyMarkup?.inline_keyboard ?? [];
+    const paidBtn = statusRows[0].find((b) => b.callback_data === `status:tx:${txRepo.items[0].id}:paid`);
     assert.ok(paidBtn);
-    assert.ok(comprasBtn);
-    assert.ok(undoBtn);
+    assert.equal(
+      statusRows.flat().some((b) => b.callback_data.startsWith('cat:')),
+      false,
+    );
 
     await bot.handleUpdate({
       update_id: 2,
@@ -307,7 +307,14 @@ describe('TelegramBotService', () => {
       },
     });
     assert.equal(txRepo.items[0].status, 'paid');
-    assert.ok(client.editedMessages[0].options?.replyMarkup);
+
+    const categoryRows = client.editedMessages[0].options?.replyMarkup?.inline_keyboard ?? [];
+    const comprasBtn = categoryRows.flat().find((b) => b.callback_data === `cat:tx:${txRepo.items[0].id}:2`);
+    assert.ok(comprasBtn);
+    assert.equal(
+      categoryRows.flat().some((b) => b.callback_data.startsWith('status:')),
+      false,
+    );
 
     await bot.handleUpdate({
       update_id: 3,
@@ -318,18 +325,15 @@ describe('TelegramBotService', () => {
       },
     });
     assert.equal(txRepo.items[0].categoryId, 2);
+    assert.equal(client.editedMessages[1].options?.replyMarkup, undefined);
+    assert.match(client.editedMessages[1].text, /Saúde financeira/);
 
     await bot.handleUpdate({
       update_id: 4,
-      callback_query: {
-        id: 'cb-undo',
-        data: undoBtn!.callback_data,
-        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
-      },
+      message: { message_id: 2, chat: { id: 123 }, text: '/desfazer' },
     });
 
     assert.equal(txRepo.items.length, 0);
-    assert.equal(client.callbackAnswers[2].text, 'Lançamento desfeito!');
   });
 
   it('cria compra parcelada respeitando fechamento do cartão e desfaz com /desfazer', async () => {
