@@ -45,6 +45,7 @@ const INCOME_KEYWORDS = [
 ];
 
 const PENDING_KEYWORDS = ['pendente', 'previsto', 'prevista', 'a pagar', 'agendado', 'agendada'];
+const PAID_KEYWORDS = ['pago', 'paga', 'quitado', 'quitada'];
 
 const CATEGORY_KEYWORDS: ReadonlyArray<{ categoryNames: string[]; keywords: string[] }> = [
   {
@@ -294,10 +295,15 @@ function extractInstallments(text: string): { installmentCount: number; remainin
   };
 }
 
-function extractStatus(text: string): { status: TransactionStatus; remainingText: string } {
-  const cleanedTag = text.replace(/#pendente\b/gi, '').replace(/#previsto\b/gi, '');
-  if (cleanedTag !== text) {
-    return { status: 'pending', remainingText: cleanedTag };
+function extractStatus(text: string): { status: TransactionStatus | null; remainingText: string } {
+  const cleanedPendingTag = text.replace(/#pendente\b/gi, '').replace(/#previsto\b/gi, '');
+  if (cleanedPendingTag !== text) {
+    return { status: 'pending', remainingText: cleanedPendingTag };
+  }
+
+  const cleanedPaidTag = text.replace(/#pago\b/gi, '').replace(/#paga\b/gi, '');
+  if (cleanedPaidTag !== text) {
+    return { status: 'paid', remainingText: cleanedPaidTag };
   }
 
   const normalized = normalizeText(text);
@@ -307,7 +313,13 @@ function extractStatus(text: string): { status: TransactionStatus; remainingText
     }
   }
 
-  return { status: 'paid', remainingText: text };
+  for (const keyword of PAID_KEYWORDS) {
+    if (containsWholeTerm(normalized, keyword)) {
+      return { status: 'paid', remainingText: removeNormalizedTerm(text, keyword) };
+    }
+  }
+
+  return { status: null, remainingText: text };
 }
 
 function extractAmount(text: string): {
@@ -456,12 +468,15 @@ export function parseQuickMessage(rawText: string, context: MessageParseContext)
 
   const categoryId = detectCategoryId(originalNormalized, type, context.categories);
 
+  const status: TransactionStatus =
+    statusStep.status ?? (cardMatch.entity ? 'pending' : 'paid');
+
   return {
     description,
     type,
     amountCents: amountStep.amountCents,
     transactionDate: dateStep.transactionDate,
-    status: statusStep.status,
+    status,
     installmentCount: installmentStep.installmentCount,
     categoryId,
     accountId: accountMatch.entity?.id ?? null,

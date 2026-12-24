@@ -41,13 +41,21 @@ describe('parseQuickMessage', () => {
     });
   });
 
-  it('interpreta despesa com ponto decimal e identifica cartão de crédito', () => {
+  it('interpreta despesa com ponto decimal e identifica cartão de crédito como pendente', () => {
     const parsed = parseQuickMessage('uber 24.50 nubank', context);
     assert.equal(parsed.type, 'expense');
     assert.equal(parsed.amountCents, 2450);
     assert.equal(parsed.categoryId, 3);
     assert.equal(parsed.creditCardId, 20);
     assert.equal(parsed.accountId, null);
+    assert.equal(parsed.status, 'pending');
+  });
+
+  it('permite forçar status pago mesmo no cartão quando explícito', () => {
+    const parsed = parseQuickMessage('uber 24,50 nubank pago', context);
+    assert.equal(parsed.creditCardId, 20);
+    assert.equal(parsed.status, 'paid');
+    assert.equal(parsed.description, 'Uber');
   });
 
   it('interpreta compra parcelada com cartão', () => {

@@ -15,6 +15,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Materialização automática e idempotente de regras recorrentes ao abrir o mês inicial ou avançar para os próximos meses (com suporte em `recurring_skips` ao remover uma única ocorrência mensal).
 
 ### Corrigido
+- Bot do Telegram: compras lançadas em cartão de crédito agora entram automaticamente com status `pending` (Pendente), salvo quando o usuário informa explicitamente `pago`/`#pago`.
 - Propagação de edições em lançamentos recorrentes: editar um lançamento vinculado a uma regra recorrente (ou atualizar a própria regra em Projeção) agora atualiza a `recurring_rule` e todas as ocorrências futuras ainda `pending` a partir do mês editado (preservando meses já pagos e oferecendo opção *Aplicar alterações também aos próximos meses pendentes* no modal).
 
 ### Alterado
