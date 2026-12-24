@@ -19,7 +19,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Propagação de edições em lançamentos recorrentes: editar um lançamento vinculado a uma regra recorrente (ou atualizar a própria regra em Projeção) agora atualiza a `recurring_rule` e todas as ocorrências futuras ainda `pending` a partir do mês editado (preservando meses já pagos e oferecendo opção *Aplicar alterações também aos próximos meses pendentes* no modal).
 
 ### Alterado
-- Bot do Telegram: fluxo em 2 etapas na mesma mensagem — primeiro pergunta **Pago / Pendente**, depois mostra as **categorias**, e ao final remove os botões e exibe um resumo da **saúde financeira** do mês.
+- Bot do Telegram: fluxo em etapas na mesma mensagem — pergunta **Pago / Pendente**, depois **Esse mês / Mês que vem** (quando for cartão de crédito), depois **categoria**, e ao final remove os botões e exibe um resumo da **saúde financeira** do mês.
 - Removidos os atalhos de **Caixinhas** e **Importar CSV** da barra de ações rápidas da Visão geral (com quebra de linha em `flex-wrap`) para eliminar a rolagem horizontal.
 - Substituídos todos os seletores nativos de data e mês por componentes clicáveis customizados (`DatePickerField` e `MonthPickerField`) integrados ao tema Stone Green claro/escuro e sem clipping em modais.
 - Redesign completo da interface inspirado no Monetis (`Stone Green Fintech`): sidebar fixa no desktop + bottom navigation no mobile, tema claro/escuro com tokens CSS, tipografia `Sora` + `DM Sans` com `tabular-nums`, modo de privacidade (`••••••`), quick actions, skeletons de carregamento, toast de sincronização e gráfico de fluxo de 6 meses em HTML/Tailwind sem SVG pesado.

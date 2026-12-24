@@ -1,4 +1,5 @@
 import type { Clock } from '../domain/clock.js';
+import { addMonths, monthKeyFromDate } from '../domain/dates.js';
 import { DomainError } from '../domain/errors.js';
 import { parseQuickMessage } from '../domain/message-parser.js';
 import type {
@@ -198,6 +199,12 @@ export class TelegramBotService {
       return;
     }
 
+    const monthMatch = data.match(/^month:tx:(\d+):(\d{4}-\d{2})$/);
+    if (monthMatch) {
+      await this.handleMonthCallback(query, chatId, Number(monthMatch[1]), monthMatch[2]);
+      return;
+    }
+
     const categoryMatch = data.match(/^cat:tx:(\d+):(\d+)$/);
     if (categoryMatch) {
       await this.handleCategoryCallback(query, chatId, Number(categoryMatch[1]), Number(categoryMatch[2]));
@@ -246,6 +253,15 @@ export class TelegramBotService {
       await this.client.answerCallbackQuery(query.id, `Status: ${label}`);
       if (query.message) {
         const categories = this.categoryReader.list();
+        if (updated.creditCardId !== null) {
+          await this.client.editMessageText(
+            chatId,
+            query.message.message_id,
+            this.buildTransactionMessage(updated, categories, 'month'),
+            { replyMarkup: this.buildMonthKeyboard(updated) },
+          );
+          return;
+        }
         await this.client.editMessageText(
           chatId,
           query.message.message_id,
@@ -255,6 +271,30 @@ export class TelegramBotService {
       }
     } catch (err) {
       const msg = err instanceof DomainError ? err.message : 'Não foi possível atualizar o status.';
+      await this.client.answerCallbackQuery(query.id, msg);
+    }
+  }
+
+  private async handleMonthCallback(
+    query: TelegramCallbackQuery,
+    chatId: string,
+    txId: number,
+    competenceMonth: string,
+  ): Promise<void> {
+    try {
+      const updated = this.transactionService.update(txId, { competenceMonth, applyToFuture: false });
+      await this.client.answerCallbackQuery(query.id, `Fatura: ${competenceMonth}`);
+      if (query.message) {
+        const categories = this.categoryReader.list();
+        await this.client.editMessageText(
+          chatId,
+          query.message.message_id,
+          this.buildTransactionMessage(updated, categories, 'category'),
+          { replyMarkup: this.buildCategoryKeyboard(updated, categories) },
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Não foi possível atualizar o mês da fatura.';
       await this.client.answerCallbackQuery(query.id, msg);
     }
   }
@@ -417,7 +457,7 @@ export class TelegramBotService {
   private buildTransactionMessage(
     tx: TransactionRecord,
     categories: CategoryRecord[],
-    step: 'status' | 'category' | 'done',
+    step: 'status' | 'month' | 'category' | 'done',
   ): string {
     const categoryName = categories.find((c) => c.id === tx.categoryId)?.name ?? 'Sem categoria';
     const cardName = tx.creditCardId
@@ -434,9 +474,11 @@ export class TelegramBotService {
         ? tx.type === 'expense'
           ? 'Foi pago ou não?'
           : 'Já foi recebido?'
-        : step === 'category'
-          ? 'Agora escolha a categoria:'
-          : null;
+        : step === 'month'
+          ? 'Em qual fatura entra (esse mês ou mês que vem)?'
+          : step === 'category'
+            ? 'Agora escolha a categoria:'
+            : null;
 
     const lines = [
       `✅ ${label}`,
@@ -459,6 +501,27 @@ export class TelegramBotService {
         [
           { text: '✅ Pago', callback_data: `status:tx:${tx.id}:paid` },
           { text: '⏳ Pendente', callback_data: `status:tx:${tx.id}:pending` },
+        ],
+        [{ text: '↩️ Desfazer', callback_data: `undo:tx:${tx.id}` }],
+      ],
+    };
+  }
+
+  private buildMonthKeyboard(tx: TransactionRecord): TelegramInlineKeyboardMarkup {
+    const thisMonth = monthKeyFromDate(tx.transactionDate);
+    const nextMonth = addMonths(thisMonth, 1);
+
+    return {
+      inline_keyboard: [
+        [
+          {
+            text: `${tx.competenceMonth === thisMonth ? '✓ ' : ''}📅 Esse mês (${thisMonth})`,
+            callback_data: `month:tx:${tx.id}:${thisMonth}`,
+          },
+          {
+            text: `${tx.competenceMonth === nextMonth ? '✓ ' : ''}➡️ Mês que vem (${nextMonth})`,
+            callback_data: `month:tx:${tx.id}:${nextMonth}`,
+          },
         ],
         [{ text: '↩️ Desfazer', callback_data: `undo:tx:${tx.id}` }],
       ],

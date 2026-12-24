@@ -336,6 +336,67 @@ describe('TelegramBotService', () => {
     assert.equal(txRepo.items.length, 0);
   });
 
+  it('em compra no cartão pergunta status, depois esse mês/mês que vem, depois categoria', async () => {
+    const { bot, client, txRepo } = createHarness(['123']);
+    await bot.handleUpdate({
+      update_id: 1,
+      message: { message_id: 1, chat: { id: 123 }, text: 'uber 24,50 nubank' },
+    });
+
+    assert.equal(txRepo.items.length, 1);
+    assert.equal(txRepo.items[0].creditCardId, 20);
+    assert.equal(txRepo.items[0].competenceMonth, '2027-01');
+
+    const pendingBtn = client.sentMessages[0].options?.replyMarkup?.inline_keyboard[0][1];
+    assert.equal(pendingBtn?.callback_data, `status:tx:${txRepo.items[0].id}:pending`);
+
+    await bot.handleUpdate({
+      update_id: 2,
+      callback_query: {
+        id: 'cb-status',
+        data: pendingBtn!.callback_data,
+        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
+      },
+    });
+
+    const monthRows = client.editedMessages[0].options?.replyMarkup?.inline_keyboard ?? [];
+    const thisMonthBtn = monthRows[0].find(
+      (b) => b.callback_data === `month:tx:${txRepo.items[0].id}:2026-12`,
+    );
+    const nextMonthBtn = monthRows[0].find(
+      (b) => b.callback_data === `month:tx:${txRepo.items[0].id}:2027-01`,
+    );
+    assert.ok(thisMonthBtn);
+    assert.ok(nextMonthBtn);
+    assert.match(nextMonthBtn!.text, /^✓ /);
+
+    await bot.handleUpdate({
+      update_id: 3,
+      callback_query: {
+        id: 'cb-month',
+        data: thisMonthBtn!.callback_data,
+        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
+      },
+    });
+    assert.equal(txRepo.items[0].competenceMonth, '2026-12');
+
+    const categoryRows = client.editedMessages[1].options?.replyMarkup?.inline_keyboard ?? [];
+    const catBtn = categoryRows.flat().find((b) => b.callback_data === `cat:tx:${txRepo.items[0].id}:1`);
+    assert.ok(catBtn);
+
+    await bot.handleUpdate({
+      update_id: 4,
+      callback_query: {
+        id: 'cb-cat',
+        data: catBtn!.callback_data,
+        message: { message_id: client.sentMessages[0].messageId, chat: { id: 123 } },
+      },
+    });
+    assert.equal(txRepo.items[0].categoryId, 1);
+    assert.equal(client.editedMessages[2].options?.replyMarkup, undefined);
+    assert.match(client.editedMessages[2].text, /Saúde financeira \(2026-12\)/);
+  });
+
   it('cria compra parcelada respeitando fechamento do cartão e desfaz com /desfazer', async () => {
     const { bot, client, txRepo, installmentRepo } = createHarness(['123']);
     await bot.handleUpdate({
