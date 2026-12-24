@@ -2,7 +2,12 @@ import { calculateInvoiceMonth } from '../domain/credit-card.js';
 import { assertDateKey, assertMonthKey, monthKeyFromDate } from '../domain/dates.js';
 import { NotFoundError, ValidationError } from '../domain/errors.js';
 import { assertPositiveCents } from '../domain/money.js';
-import type { TransactionRecord, TransactionStatus, TransactionType } from '../domain/types.js';
+import type {
+  TransactionRecord,
+  TransactionSource,
+  TransactionStatus,
+  TransactionType,
+} from '../domain/types.js';
 import type { AccountReader } from '../repositories/ports/account-repository.js';
 import type { CategoryReader } from '../repositories/ports/category-repository.js';
 import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
@@ -28,6 +33,7 @@ export interface CreateManualTransactionInput {
   categoryId?: number | null;
   accountId?: number | null;
   creditCardId?: number | null;
+  source?: TransactionSource;
   notes?: string | null;
 }
 
@@ -93,7 +99,7 @@ export class TransactionService {
       categoryId,
       accountId,
       creditCardId,
-      source: 'manual',
+      source: input.source ?? 'manual',
       notes: input.notes?.trim() || null,
     });
   }

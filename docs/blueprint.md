@@ -47,6 +47,12 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 - Metas financeiras independentes do saldo realizado do mês (ex.: *Reserva de emergência*, *Viagem*) com `targetAmountCents`, `currentAmountCents`, `targetMonth` opcional (para cálculo automático de aporte mensal sugerido) e flag `isArchived`.
 - Histórico atômico de `deposit` e `withdraw` em `savings_box_movements`, impedindo resgate acima do saldo acumulado da caixinha.
 
+### 2.7 Bot do Telegram (Long Polling Local — Opcional)
+- Ativado apenas quando `TELEGRAM_BOT_TOKEN` é configurado no ambiente, sem exigir exposição de portas, domínio ou HTTPS.
+- Protegido por whitelist obrigatória `TELEGRAM_ALLOWED_CHAT_IDS` (quando vazia, o bot não cria lançamentos e apenas informa o `chat_id` do remetente).
+- Parser determinístico PT-BR em `domain/message-parser.ts` (centavos inteiros, tipo entrada/saída, categoria por nome ou palavra-chave, conta/cartão, parcelas `Nx`, data `hoje`/`ontem`/`DD/MM`, status `pendente`).
+- Reaproveita `TransactionService`, `InstallmentService` e `OverviewService`, grava com `source = 'telegram'` e responde com botão inline **Desfazer** + comandos `/resumo`, `/desfazer` e `/ajuda`.
+
 ## 3. Estrutura do Repositório
 
 ```text

@@ -86,7 +86,7 @@ export const transactions = sqliteTable('transactions', {
   recurringRuleId: integer('recurring_rule_id').references(() => recurringRules.id, {
     onDelete: 'set null',
   }),
-  source: text('source', { enum: ['manual', 'csv', 'recurring', 'plan'] }).notNull().default('manual'),
+  source: text('source', { enum: ['manual', 'csv', 'recurring', 'plan', 'telegram'] }).notNull().default('manual'),
   notes: text('notes'),
   createdAt: text('created_at').notNull().$defaultFn(timestampNow),
 });

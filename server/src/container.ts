@@ -13,6 +13,7 @@ import { SqlitePurchasePlanRepository } from './repositories/sqlite/sqlite-purch
 import { SqliteRecurrenceRepository } from './repositories/sqlite/sqlite-recurrence-repository.js';
 import { SqliteSavingsBoxRepository } from './repositories/sqlite/sqlite-savings-box-repository.js';
 import { SqliteTransactionRepository } from './repositories/sqlite/sqlite-transaction-repository.js';
+import { HttpTelegramBotClient } from './repositories/telegram/http-telegram-client.js';
 import { createAccountsRouter } from './routes/accounts.js';
 import { createCategoriesRouter } from './routes/categories.js';
 import { createCreditCardsRouter } from './routes/credit-cards.js';
@@ -35,11 +36,13 @@ import { ProjectionService } from './services/projection-service.js';
 import { PurchasePlanService } from './services/purchase-plan-service.js';
 import { RecurrenceService } from './services/recurrence-service.js';
 import { SavingsBoxService } from './services/savings-box-service.js';
+import { TelegramBotService } from './services/telegram-bot-service.js';
 import { TransactionService } from './services/transaction-service.js';
 
 export function createAppContainer(): {
   api: Hono;
   importExportService: ImportExportService;
+  telegramBotService: TelegramBotService | null;
 } {
   const categoryRepo = new SqliteCategoryRepository(db);
   const accountRepo = new SqliteAccountRepository(db);
@@ -134,5 +137,22 @@ export function createAppContainer(): {
   api.route('/import-export', createImportExportRouter(importExportService));
   api.route('/transactions', createTransactionsRouter(transactionService, systemClock));
 
-  return { api, importExportService };
+  const telegramBotService = env.telegramBotToken
+    ? new TelegramBotService(
+        new HttpTelegramBotClient(env.telegramBotToken),
+        transactionService,
+        installmentService,
+        overviewService,
+        categoryRepo,
+        accountRepo,
+        creditCardRepo,
+        systemClock,
+        {
+          allowedChatIds: env.telegramAllowedChatIds,
+          pollingTimeoutSec: env.telegramPollingTimeoutSec,
+        },
+      )
+    : null;
+
+  return { api, importExportService, telegramBotService };
 }

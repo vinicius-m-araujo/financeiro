@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Bot do Telegram opcional (long polling local)**: envio de gastos/entradas por mensagem curta em PT-BR (ex.: `almoço 35,90`, `uber 24,50 nubank`, `notebook 3000 10x inter`) com parser determinístico offline, origem `telegram`, whitelist por `TELEGRAM_ALLOWED_CHAT_IDS`, botão inline **Desfazer** e comandos `/resumo`, `/desfazer` e `/ajuda`.
 - **Caixinhas de metas (`savings_boxes` e `savings_box_movements`)**: nova aba **Caixinhas** (acessível no menu lateral, na navegação mobile e pela Visão geral) para criar metas com valor-alvo em centavos, prazo opcional com sugestão de aporte mensal, barra de progresso, registro atômico de depósitos/resgates e histórico de movimentações.
 - Backup automático do SQLite no encerramento do servidor/Docker (`SIGTERM`/`SIGINT`), snapshot automático via `pagehide` ao fechar a aba (com cooldown), histórico de backups em `./data/backups/` e botão rápido **Fazer backup** na barra lateral e no mobile.
 - Modelo de planilha CSV para download (`GET /api/import-export/csv/template` e botão *Baixar modelo (.csv)* em Categorias & CSV) compatível com Excel/Planilhas.

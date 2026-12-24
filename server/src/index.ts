@@ -12,7 +12,7 @@ initializeDatabase();
 seedDefaultCategories();
 
 const app = new Hono();
-const { api, importExportService } = createAppContainer();
+const { api, importExportService, telegramBotService } = createAppContainer();
 
 app.route('/api', api);
 
@@ -38,6 +38,7 @@ const server = serve(
   },
   (info) => {
     console.log(`Servidor rodando em http://localhost:${info.port}`);
+    telegramBotService?.start();
   },
 );
 
@@ -51,6 +52,14 @@ async function gracefulShutdown(signal: string): Promise<void> {
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
+
+  if (telegramBotService) {
+    try {
+      await telegramBotService.stop();
+    } catch (err) {
+      console.error('Erro ao encerrar bot do Telegram:', err);
+    }
+  }
 
   if (env.autoBackupOnShutdown) {
     try {

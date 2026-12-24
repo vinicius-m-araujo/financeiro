@@ -1,0 +1,377 @@
+import type { Clock } from '../domain/clock.js';
+import { DomainError } from '../domain/errors.js';
+import { parseQuickMessage } from '../domain/message-parser.js';
+import type { AccountReader } from '../repositories/ports/account-repository.js';
+import type { CategoryReader } from '../repositories/ports/category-repository.js';
+import type { CreditCardReader } from '../repositories/ports/credit-card-repository.js';
+import type {
+  TelegramBotClient,
+  TelegramCallbackQuery,
+  TelegramMessage,
+  TelegramUpdate,
+} from '../repositories/ports/telegram-client.js';
+import type { InstallmentService } from './installment-service.js';
+import type { OverviewService } from './overview-service.js';
+import type { TransactionService } from './transaction-service.js';
+
+type LastAction = { kind: 'tx'; id: number; description: string } | { kind: 'group'; id: number; description: string };
+
+function formatCentsBrl(cents: number): string {
+  const negative = cents < 0;
+  const abs = Math.abs(cents);
+  const reais = Math.floor(abs / 100);
+  const frac = String(abs % 100).padStart(2, '0');
+  const reaisFormatted = reais.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${negative ? '-' : ''}R$ ${reaisFormatted},${frac}`;
+}
+
+function formatDateBr(dateKey: string): string {
+  const [year, month, day] = dateKey.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+export interface TelegramBotConfig {
+  allowedChatIds: string[];
+  pollingTimeoutSec?: number;
+}
+
+export class TelegramBotService {
+  private readonly allowedChatIds: Set<string>;
+  private readonly pollingTimeoutSec: number;
+  private readonly lastActionByChat = new Map<string, LastAction>();
+  private abortController: AbortController | null = null;
+  private loopPromise: Promise<void> | null = null;
+  private nextOffset: number | undefined;
+
+  constructor(
+    private readonly client: TelegramBotClient,
+    private readonly transactionService: TransactionService,
+    private readonly installmentService: InstallmentService,
+    private readonly overviewService: OverviewService,
+    private readonly categoryReader: CategoryReader,
+    private readonly accountReader: AccountReader,
+    private readonly creditCardReader: CreditCardReader,
+    private readonly clock: Clock,
+    config: TelegramBotConfig,
+  ) {
+    this.allowedChatIds = new Set(config.allowedChatIds.map((id) => id.trim()).filter(Boolean));
+    this.pollingTimeoutSec = config.pollingTimeoutSec ?? 30;
+  }
+
+  start(): void {
+    if (this.loopPromise) return;
+    this.abortController = new AbortController();
+    this.loopPromise = this.pollLoop(this.abortController.signal);
+    console.log(
+      this.allowedChatIds.size > 0
+        ? `Bot do Telegram iniciado (long polling ativo para ${this.allowedChatIds.size} chat(s) autorizado(s)).`
+        : 'Bot do Telegram iniciado sem TELEGRAM_ALLOWED_CHAT_IDS. Envie /start ao bot para descobrir seu chat_id.',
+    );
+  }
+
+  async stop(): Promise<void> {
+    if (!this.abortController || !this.loopPromise) return;
+    this.abortController.abort();
+    await this.loopPromise;
+    this.abortController = null;
+    this.loopPromise = null;
+  }
+
+  private async pollLoop(signal: AbortSignal): Promise<void> {
+    let backoffMs = 3_000;
+
+    while (!signal.aborted) {
+      try {
+        const updates = await this.client.getUpdates(this.nextOffset, this.pollingTimeoutSec, signal);
+        backoffMs = 3_000;
+
+        for (const update of updates) {
+          this.nextOffset = update.update_id + 1;
+          await this.handleUpdate(update);
+        }
+      } catch (err) {
+        if (signal.aborted) break;
+        console.error('Erro no polling do Telegram:', err);
+        await delay(backoffMs, signal);
+        backoffMs = Math.min(30_000, backoffMs * 2);
+      }
+    }
+  }
+
+  async handleUpdate(update: TelegramUpdate): Promise<void> {
+    if (update.callback_query) {
+      await this.handleCallbackQuery(update.callback_query);
+      return;
+    }
+
+    if (update.message?.text) {
+      await this.handleMessage(update.message);
+    }
+  }
+
+  private async handleMessage(message: TelegramMessage): Promise<void> {
+    const chatId = String(message.chat.id);
+    const text = (message.text ?? '').trim();
+    if (!text) return;
+
+    if (this.allowedChatIds.size === 0) {
+      await this.client.sendMessage(
+        chatId,
+        [
+          'Bot conectado, mas nenhum chat está autorizado ainda.',
+          '',
+          `Seu chat_id é: ${chatId}`,
+          '',
+          'Adicione essa variável no seu .env e reinicie o servidor:',
+          `TELEGRAM_ALLOWED_CHAT_IDS=${chatId}`,
+        ].join('\n'),
+      );
+      return;
+    }
+
+    if (!this.allowedChatIds.has(chatId)) {
+      console.warn(`Mensagem ignorada de chat_id não autorizado no Telegram: ${chatId}`);
+      return;
+    }
+
+    const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
+
+    if (command === '/start' || command === '/ajuda' || command === '/help') {
+      await this.client.sendMessage(chatId, this.buildHelpText());
+      return;
+    }
+
+    if (command === '/resumo') {
+      await this.handleSummaryCommand(chatId);
+      return;
+    }
+
+    if (command === '/desfazer' || command === '/undo') {
+      await this.handleUndoCommand(chatId);
+      return;
+    }
+
+    await this.handleQuickTransaction(chatId, text);
+  }
+
+  private async handleCallbackQuery(query: TelegramCallbackQuery): Promise<void> {
+    const chatId = query.message ? String(query.message.chat.id) : '';
+    if (!chatId || !this.allowedChatIds.has(chatId)) {
+      await this.client.answerCallbackQuery(query.id, 'Não autorizado.');
+      return;
+    }
+
+    const data = query.data ?? '';
+    const match = data.match(/^undo:(tx|group):(\d+)$/);
+    if (!match) {
+      await this.client.answerCallbackQuery(query.id);
+      return;
+    }
+
+    const kind = match[1] as 'tx' | 'group';
+    const id = Number(match[2]);
+
+    try {
+      this.performUndo(kind, id);
+      const last = this.lastActionByChat.get(chatId);
+      if (last && last.kind === kind && last.id === id) {
+        this.lastActionByChat.delete(chatId);
+      }
+
+      await this.client.answerCallbackQuery(query.id, 'Lançamento desfeito!');
+      if (query.message) {
+        await this.client.editMessageText(
+          chatId,
+          query.message.message_id,
+          `↩️ Lançamento desfeito com sucesso.`,
+        );
+      }
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Não foi possível desfazer este lançamento.';
+      await this.client.answerCallbackQuery(query.id, msg);
+    }
+  }
+
+  private performUndo(kind: 'tx' | 'group', id: number): void {
+    if (kind === 'group') {
+      this.installmentService.deleteGroup(id);
+      return;
+    }
+    this.transactionService.delete(id);
+  }
+
+  private async handleUndoCommand(chatId: string): Promise<void> {
+    const last = this.lastActionByChat.get(chatId);
+    if (!last) {
+      await this.client.sendMessage(chatId, 'Não há nenhum lançamento recente nesta sessão para desfazer.');
+      return;
+    }
+
+    try {
+      this.performUndo(last.kind, last.id);
+      this.lastActionByChat.delete(chatId);
+      await this.client.sendMessage(chatId, `↩️ Desfeito: ${last.description}`);
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Não foi possível desfazer o último lançamento.';
+      await this.client.sendMessage(chatId, `⚠️ ${msg}`);
+    }
+  }
+
+  private async handleSummaryCommand(chatId: string): Promise<void> {
+    const overview = this.overviewService.getMonthlyOverview(this.clock.currentMonthKey());
+    const { summary, month } = overview;
+
+    const text = [
+      `📊 Resumo de ${month}`,
+      '',
+      'Realizado (pago/recebido):',
+      `• Entradas: ${formatCentsBrl(summary.realizedIncomeCents)}`,
+      `• Saídas: ${formatCentsBrl(summary.realizedExpenseCents)}`,
+      `• Sobra: ${formatCentsBrl(summary.realizedBalanceCents)}`,
+      '',
+      'Projetado (inclui pendentes):',
+      `• Entradas: ${formatCentsBrl(summary.projectedIncomeCents)}`,
+      `• Saídas: ${formatCentsBrl(summary.projectedExpenseCents)}`,
+      `• Sobra: ${formatCentsBrl(summary.projectedBalanceCents)}`,
+    ].join('\n');
+
+    await this.client.sendMessage(chatId, text);
+  }
+
+  private async handleQuickTransaction(chatId: string, text: string): Promise<void> {
+    const categories = this.categoryReader.list();
+    const accounts = this.accountReader.list();
+    const creditCards = this.creditCardReader.list();
+
+    try {
+      const parsed = parseQuickMessage(text, {
+        todayDateKey: this.clock.todayDateKey(),
+        categories,
+        accounts,
+        creditCards,
+      });
+
+      const categoryName = categories.find((c) => c.id === parsed.categoryId)?.name ?? 'Sem categoria';
+      const cardName = creditCards.find((c) => c.id === parsed.creditCardId)?.name ?? null;
+      const accountName = accounts.find((a) => a.id === parsed.accountId)?.name ?? null;
+
+      if (parsed.installmentCount > 1) {
+        const created = this.installmentService.createPurchase({
+          description: parsed.description,
+          totalAmountCents: parsed.amountCents,
+          installmentCount: parsed.installmentCount,
+          purchaseDate: parsed.transactionDate,
+          creditCardId: parsed.creditCardId,
+          accountId: parsed.accountId,
+          categoryId: parsed.categoryId,
+          source: 'telegram',
+        });
+
+        this.lastActionByChat.set(chatId, {
+          kind: 'group',
+          id: created.group.id,
+          description: `${parsed.description} (${parsed.installmentCount}x)`,
+        });
+
+        const firstInstallment = created.transactions[0];
+        const confirmation = [
+          `✅ Parcelamento lançado (${parsed.installmentCount}x)`,
+          `• Descrição: ${parsed.description}`,
+          `• Total: ${formatCentsBrl(parsed.amountCents)}`,
+          `• 1ª parcela: ${formatCentsBrl(firstInstallment.amountCents)} (${firstInstallment.competenceMonth})`,
+          `• Categoria: ${categoryName}`,
+          cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
+          `• Data: ${formatDateBr(parsed.transactionDate)}`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        await this.client.sendMessage(chatId, confirmation, {
+          replyMarkup: {
+            inline_keyboard: [[{ text: '↩️ Desfazer', callback_data: `undo:group:${created.group.id}` }]],
+          },
+        });
+        return;
+      }
+
+      const created = this.transactionService.create({
+        description: parsed.description,
+        type: parsed.type,
+        amountCents: parsed.amountCents,
+        transactionDate: parsed.transactionDate,
+        status: parsed.status,
+        categoryId: parsed.categoryId,
+        accountId: parsed.accountId,
+        creditCardId: parsed.creditCardId,
+        source: 'telegram',
+      });
+
+      this.lastActionByChat.set(chatId, {
+        kind: 'tx',
+        id: created.id,
+        description: `${parsed.description} (${formatCentsBrl(parsed.amountCents)})`,
+      });
+
+      const label = parsed.type === 'income' ? 'Entrada lançada' : 'Despesa lançada';
+      const statusLabel = parsed.status === 'paid' ? 'Pago' : 'Pendente';
+      const confirmation = [
+        `✅ ${label}`,
+        `• Descrição: ${parsed.description}`,
+        `• Valor: ${formatCentsBrl(parsed.amountCents)}`,
+        `• Categoria: ${categoryName}`,
+        cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
+        `• Data: ${formatDateBr(parsed.transactionDate)} (comp. ${created.competenceMonth})`,
+        `• Status: ${statusLabel}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      await this.client.sendMessage(chatId, confirmation, {
+        replyMarkup: {
+          inline_keyboard: [[{ text: '↩️ Desfazer', callback_data: `undo:tx:${created.id}` }]],
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof DomainError ? err.message : 'Erro inesperado ao registrar o lançamento.';
+      await this.client.sendMessage(chatId, `⚠️ ${msg}`);
+    }
+  }
+
+  private buildHelpText(): string {
+    return [
+      '💸 Controle Financeiro — Bot Local',
+      '',
+      'Envie uma mensagem curta para registrar um lançamento:',
+      '• almoço 35,90',
+      '• uber 24,50 nubank',
+      '• notebook 3000 10x inter',
+      '• recebi salário 5000',
+      '• mercado ontem 182,40',
+      '• aluguel 1500 pendente',
+      '• farmácia 48,90 12/12',
+      '',
+      'Comandos:',
+      '/resumo — entradas, saídas e sobra do mês atual',
+      '/desfazer — remove o último lançamento enviado',
+      '/ajuda — exibe esta mensagem',
+    ].join('\n');
+  }
+}
