@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Backend migrado para .NET 10 LTS (`backend/Financeiro.slnx`)**: Clean Architecture (`Domain`, `Application`, `Infrastructure` com EF Core SQLite, `Api` com Minimal APIs, `BackgroundService` do Telegram e testes xUnit) preservando 100% dos dados em `./data/financeiro.db` e mantendo `server/` lado a lado até a validação final.
 - **Metas com aporte mensal recorrente & Reserva de Emergência**: opção de informar aporte mensal (calculando automaticamente o tempo/mês previsto até a meta e criando despesa mensal recorrente), débito/crédito automático no extrato ao guardar/resgatar na caixinha (marcado por padrão) e modal pronto de **Reserva de Emergência** (ex.: 3, 6 ou 12 meses).
 - **Recorrências via Bot do Telegram**: suporte a compras e entradas recorrentes mensais (`mensal`, `recorrente`, `todo mês`, `fixo`) e anuais (`anual`, `todo ano`) com criação automática da `recurring_rule`, materialização do mês inicial e botão inline **Desfazer**.
 - **Edição de cartões de crédito**: botão de editar nos cards da aba **Cartões** para alterar nome, dia de fechamento, vencimento, limite e cor (`PATCH /api/credit-cards/:id`).

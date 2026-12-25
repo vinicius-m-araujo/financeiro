@@ -7,6 +7,8 @@ data/*.db
 data/*.db-shm
 data/*.db-wal
 data/backups/
+backend/**/bin/
+backend/**/obj/
 *.log
 .DS_Store
 Thumbs.db
