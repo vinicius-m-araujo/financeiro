@@ -34,4 +34,6 @@ export const env = {
   telegramBotToken: (process.env.TELEGRAM_BOT_TOKEN ?? '').trim(),
   telegramAllowedChatIds,
   telegramPollingTimeoutSec,
+  telegramInboxUrl: (process.env.TELEGRAM_INBOX_URL ?? '').trim(),
+  telegramInboxSecret: (process.env.TELEGRAM_INBOX_SECRET ?? '').trim(),
 };

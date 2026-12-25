@@ -12,6 +12,7 @@ export interface TelegramMessage {
   chat: {
     id: number;
   };
+  date?: number;
   text?: string;
 }
 
@@ -29,6 +30,7 @@ export interface TelegramUpdate {
 
 export interface SendMessageOptions {
   replyMarkup?: TelegramInlineKeyboardMarkup;
+  replyToMessageId?: number;
 }
 
 export interface TelegramBotClient {

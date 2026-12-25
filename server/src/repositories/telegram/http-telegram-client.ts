@@ -63,6 +63,14 @@ export class HttpTelegramBotClient implements TelegramBotClient {
       chat_id: chatId,
       text,
       ...(options?.replyMarkup ? { reply_markup: options.replyMarkup } : {}),
+      ...(options?.replyToMessageId
+        ? {
+            reply_parameters: {
+              message_id: options.replyToMessageId,
+              allow_sending_without_reply: true,
+            },
+          }
+        : {}),
     });
     return { messageId: result.message_id };
   }

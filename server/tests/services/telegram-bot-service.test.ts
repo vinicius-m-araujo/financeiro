@@ -21,6 +21,7 @@ import type {
   SendMessageOptions,
   TelegramBotClient,
 } from '../../src/repositories/ports/telegram-client.js';
+import type { TelegramStateRepository } from '../../src/repositories/ports/telegram-state-repository.js';
 import type {
   CreateTransactionInput,
   TransactionFilter,
@@ -197,6 +198,27 @@ class InMemoryInstallmentRepo implements InstallmentRepository {
   }
 }
 
+class InMemoryTelegramStateRepo implements TelegramStateRepository {
+  lastUpdateId: number | null = null;
+  private readonly processed = new Set<string>();
+
+  getLastUpdateId(): number | null {
+    return this.lastUpdateId;
+  }
+
+  setLastUpdateId(updateId: number): void {
+    this.lastUpdateId = updateId;
+  }
+
+  isMessageProcessed(chatId: string, messageId: number): boolean {
+    return this.processed.has(`${chatId}:${messageId}`);
+  }
+
+  markMessageProcessed(chatId: string, messageId: number): void {
+    this.processed.add(`${chatId}:${messageId}`);
+  }
+}
+
 function createHarness(allowedChatIds: string[]) {
   const categories: CategoryRecord[] = [
     { id: 1, name: 'Alimentação', type: 'expense', color: '#f59e0b', isDefault: true, createdAt: '' },
@@ -238,6 +260,7 @@ function createHarness(allowedChatIds: string[]) {
   const installmentService = new InstallmentService(installmentRepo, cardReader, categoryReader, accountReader);
   const overviewService = new OverviewService(txRepo, categoryReader, metricsReader, clock);
   const client = new FakeTelegramClient();
+  const stateRepo = new InMemoryTelegramStateRepo();
   const bot = new TelegramBotService(
     client,
     txService,
@@ -247,10 +270,10 @@ function createHarness(allowedChatIds: string[]) {
     accountReader,
     cardReader,
     clock,
-    { allowedChatIds },
+    { allowedChatIds, stateRepo },
   );
 
-  return { bot, client, txRepo, installmentRepo };
+  return { bot, client, txRepo, installmentRepo, stateRepo };
 }
 
 describe('TelegramBotService', () => {
@@ -417,6 +440,29 @@ describe('TelegramBotService', () => {
     assert.equal(installmentRepo.groups.length, 0);
     assert.equal(txRepo.items.length, 0);
     assert.match(client.sentMessages[1].text, /Desfeito/);
+  });
+
+  it('deduplica mensagem repetida, usa message.date e responde em reply', async () => {
+    const { bot, client, txRepo } = createHarness(['123', '456']);
+    const yesterdayUnix = Math.floor(new Date('2026-12-22T15:00:00-03:00').getTime() / 1000);
+
+    await bot.handleUpdate({
+      update_id: 10,
+      message: { message_id: 77, date: yesterdayUnix, chat: { id: 123 }, text: 'café 12,50' },
+    });
+    await bot.handleUpdate({
+      update_id: 11,
+      message: { message_id: 77, date: yesterdayUnix, chat: { id: 123 }, text: 'café 12,50' },
+    });
+    await bot.handleUpdate({
+      update_id: 12,
+      message: { message_id: 77, date: yesterdayUnix, chat: { id: 456 }, text: 'pão 8,00' },
+    });
+
+    assert.equal(txRepo.items.length, 2);
+    assert.equal(txRepo.items[0].transactionDate, '2026-12-22');
+    assert.equal(client.sentMessages[0].options?.replyToMessageId, 77);
+    assert.equal(client.sentMessages[1].options?.replyToMessageId, 77);
   });
 
   it('responde /resumo e /ajuda', async () => {

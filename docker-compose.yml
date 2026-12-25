@@ -8,6 +8,7 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
+      - TZ=America/Sao_Paulo
       - PORT=3000
       - DATABASE_PATH=/app/data/financeiro.db
       - AUTO_BACKUP_ON_SHUTDOWN=true
@@ -17,6 +18,8 @@ services:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_ALLOWED_CHAT_IDS=${TELEGRAM_ALLOWED_CHAT_IDS:-}
       - TELEGRAM_POLLING_TIMEOUT_SEC=${TELEGRAM_POLLING_TIMEOUT_SEC:-30}
+      - TELEGRAM_INBOX_URL=${TELEGRAM_INBOX_URL:-}
+      - TELEGRAM_INBOX_SECRET=${TELEGRAM_INBOX_SECRET:-}
     volumes:
       - ./data:/app/data
     restart: unless-stopped

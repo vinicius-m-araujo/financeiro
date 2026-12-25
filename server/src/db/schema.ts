@@ -129,3 +129,17 @@ export const savingsBoxMovements = sqliteTable('savings_box_movements', {
   notes: text('notes'),
   createdAt: text('created_at').notNull().$defaultFn(timestampNow),
 });
+
+export const telegramState = sqliteTable('telegram_state', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull().$defaultFn(timestampNow),
+});
+
+export const telegramProcessedMessages = sqliteTable('telegram_processed_messages', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  chatId: text('chat_id').notNull(),
+  messageId: integer('message_id').notNull(),
+  updateId: integer('update_id').notNull(),
+  createdAt: text('created_at').notNull().$defaultFn(timestampNow),
+});

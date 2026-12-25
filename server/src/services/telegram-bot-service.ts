@@ -17,6 +17,8 @@ import type {
   TelegramMessage,
   TelegramUpdate,
 } from '../repositories/ports/telegram-client.js';
+import type { TelegramStateRepository } from '../repositories/ports/telegram-state-repository.js';
+import type { TelegramUpdateSource } from '../repositories/ports/telegram-update-source.js';
 import type { InstallmentService } from './installment-service.js';
 import type { OverviewService } from './overview-service.js';
 import type { TransactionService } from './transaction-service.js';
@@ -35,6 +37,14 @@ function formatCentsBrl(cents: number): string {
 function formatDateBr(dateKey: string): string {
   const [year, month, day] = dateKey.split('-');
   return `${day}/${month}/${year}`;
+}
+
+function dateKeyFromUnixSeconds(unixSeconds: number): string {
+  const date = new Date(unixSeconds * 1000);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -58,11 +68,15 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 export interface TelegramBotConfig {
   allowedChatIds: string[];
   pollingTimeoutSec?: number;
+  stateRepo?: TelegramStateRepository;
+  updateSource?: TelegramUpdateSource;
 }
 
 export class TelegramBotService {
   private readonly allowedChatIds: Set<string>;
   private readonly pollingTimeoutSec: number;
+  private readonly stateRepo?: TelegramStateRepository;
+  private readonly updateSource: TelegramUpdateSource;
   private readonly lastActionByChat = new Map<string, LastAction>();
   private abortController: AbortController | null = null;
   private loopPromise: Promise<void> | null = null;
@@ -81,16 +95,27 @@ export class TelegramBotService {
   ) {
     this.allowedChatIds = new Set(config.allowedChatIds.map((id) => id.trim()).filter(Boolean));
     this.pollingTimeoutSec = config.pollingTimeoutSec ?? 30;
+    this.stateRepo = config.stateRepo;
+    this.updateSource = config.updateSource ?? {
+      mode: 'polling',
+      fetchUpdates: (offset, timeoutSec, signal) => this.client.getUpdates(offset, timeoutSec, signal),
+    };
+    const persistedUpdateId = this.stateRepo?.getLastUpdateId() ?? null;
+    if (persistedUpdateId !== null) {
+      this.nextOffset = persistedUpdateId + 1;
+    }
   }
 
   start(): void {
     if (this.loopPromise) return;
     this.abortController = new AbortController();
     this.loopPromise = this.pollLoop(this.abortController.signal);
+    const modeLabel =
+      this.updateSource.mode === 'inbox' ? 'fila Google Apps Script' : 'long polling direto';
     console.log(
       this.allowedChatIds.size > 0
-        ? `Bot do Telegram iniciado (long polling ativo para ${this.allowedChatIds.size} chat(s) autorizado(s)).`
-        : 'Bot do Telegram iniciado sem TELEGRAM_ALLOWED_CHAT_IDS. Envie /start ao bot para descobrir seu chat_id.',
+        ? `Bot do Telegram iniciado (${modeLabel} ativo para ${this.allowedChatIds.size} chat(s) autorizado(s)).`
+        : `Bot do Telegram iniciado (${modeLabel}) sem TELEGRAM_ALLOWED_CHAT_IDS. Envie /start ao bot para descobrir seu chat_id.`,
     );
   }
 
@@ -107,16 +132,36 @@ export class TelegramBotService {
 
     while (!signal.aborted) {
       try {
-        const updates = await this.client.getUpdates(this.nextOffset, this.pollingTimeoutSec, signal);
+        const updates = await this.updateSource.fetchUpdates(
+          this.nextOffset,
+          this.pollingTimeoutSec,
+          signal,
+        );
         backoffMs = 3_000;
 
+        const processedIds: number[] = [];
         for (const update of updates) {
           this.nextOffset = update.update_id + 1;
-          await this.handleUpdate(update);
+          try {
+            await this.handleUpdate(update);
+          } catch (err) {
+            console.error(`Erro ao processar update ${update.update_id} do Telegram:`, err);
+          } finally {
+            this.stateRepo?.setLastUpdateId(update.update_id);
+            processedIds.push(update.update_id);
+          }
+        }
+
+        if (processedIds.length > 0 && this.updateSource.acknowledge) {
+          await this.updateSource.acknowledge(processedIds, signal);
+        }
+
+        if (this.updateSource.pollIntervalMs && !signal.aborted) {
+          await delay(this.updateSource.pollIntervalMs, signal);
         }
       } catch (err) {
         if (signal.aborted) break;
-        console.error('Erro no polling do Telegram:', err);
+        console.error('Erro ao buscar updates do Telegram:', err);
         await delay(backoffMs, signal);
         backoffMs = Math.min(30_000, backoffMs * 2);
       }
@@ -130,14 +175,18 @@ export class TelegramBotService {
     }
 
     if (update.message?.text) {
-      await this.handleMessage(update.message);
+      await this.handleMessage(update.message, update.update_id);
     }
   }
 
-  private async handleMessage(message: TelegramMessage): Promise<void> {
+  private async handleMessage(message: TelegramMessage, updateId: number): Promise<void> {
     const chatId = String(message.chat.id);
     const text = (message.text ?? '').trim();
     if (!text) return;
+
+    if (this.stateRepo?.isMessageProcessed(chatId, message.message_id)) {
+      return;
+    }
 
     if (this.allowedChatIds.size === 0) {
       await this.client.sendMessage(
@@ -150,7 +199,9 @@ export class TelegramBotService {
           'Adicione essa variável no seu .env e reinicie o servidor:',
           `TELEGRAM_ALLOWED_CHAT_IDS=${chatId}`,
         ].join('\n'),
+        { replyToMessageId: message.message_id },
       );
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       return;
     }
 
@@ -162,21 +213,26 @@ export class TelegramBotService {
     const command = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
 
     if (command === '/start' || command === '/ajuda' || command === '/help') {
-      await this.client.sendMessage(chatId, this.buildHelpText());
+      await this.client.sendMessage(chatId, this.buildHelpText(), {
+        replyToMessageId: message.message_id,
+      });
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       return;
     }
 
     if (command === '/resumo') {
-      await this.handleSummaryCommand(chatId);
+      await this.handleSummaryCommand(chatId, message.message_id);
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       return;
     }
 
     if (command === '/desfazer' || command === '/undo') {
-      await this.handleUndoCommand(chatId);
+      await this.handleUndoCommand(chatId, message.message_id);
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       return;
     }
 
-    await this.handleQuickTransaction(chatId, text);
+    await this.handleQuickTransaction(chatId, text, message, updateId);
   }
 
   private async handleCallbackQuery(query: TelegramCallbackQuery): Promise<void> {
@@ -331,24 +387,28 @@ export class TelegramBotService {
     this.transactionService.delete(id);
   }
 
-  private async handleUndoCommand(chatId: string): Promise<void> {
+  private async handleUndoCommand(chatId: string, replyToMessageId?: number): Promise<void> {
     const last = this.lastActionByChat.get(chatId);
     if (!last) {
-      await this.client.sendMessage(chatId, 'Não há nenhum lançamento recente nesta sessão para desfazer.');
+      await this.client.sendMessage(
+        chatId,
+        'Não há nenhum lançamento recente nesta sessão para desfazer.',
+        { replyToMessageId },
+      );
       return;
     }
 
     try {
       this.performUndo(last.kind, last.id);
       this.lastActionByChat.delete(chatId);
-      await this.client.sendMessage(chatId, `↩️ Desfeito: ${last.description}`);
+      await this.client.sendMessage(chatId, `↩️ Desfeito: ${last.description}`, { replyToMessageId });
     } catch (err) {
       const msg = err instanceof DomainError ? err.message : 'Não foi possível desfazer o último lançamento.';
-      await this.client.sendMessage(chatId, `⚠️ ${msg}`);
+      await this.client.sendMessage(chatId, `⚠️ ${msg}`, { replyToMessageId });
     }
   }
 
-  private async handleSummaryCommand(chatId: string): Promise<void> {
+  private async handleSummaryCommand(chatId: string, replyToMessageId?: number): Promise<void> {
     const overview = this.overviewService.getMonthlyOverview(this.clock.currentMonthKey());
     const { summary, month } = overview;
 
@@ -366,17 +426,26 @@ export class TelegramBotService {
       `• Sobra: ${formatCentsBrl(summary.projectedBalanceCents)}`,
     ].join('\n');
 
-    await this.client.sendMessage(chatId, text);
+    await this.client.sendMessage(chatId, text, { replyToMessageId });
   }
 
-  private async handleQuickTransaction(chatId: string, text: string): Promise<void> {
+  private async handleQuickTransaction(
+    chatId: string,
+    text: string,
+    message: TelegramMessage,
+    updateId: number,
+  ): Promise<void> {
     const categories = this.categoryReader.list();
     const accounts = this.accountReader.list();
     const creditCards = this.creditCardReader.list();
+    const referenceDateKey =
+      typeof message.date === 'number' && Number.isFinite(message.date)
+        ? dateKeyFromUnixSeconds(message.date)
+        : this.clock.todayDateKey();
 
     try {
       const parsed = parseQuickMessage(text, {
-        todayDateKey: this.clock.todayDateKey(),
+        todayDateKey: referenceDateKey,
         categories,
         accounts,
         creditCards,
@@ -398,6 +467,7 @@ export class TelegramBotService {
           source: 'telegram',
         });
 
+        this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
         this.lastActionByChat.set(chatId, {
           kind: 'group',
           id: created.group.id,
@@ -418,6 +488,7 @@ export class TelegramBotService {
           .join('\n');
 
         await this.client.sendMessage(chatId, confirmation, {
+          replyToMessageId: message.message_id,
           replyMarkup: {
             inline_keyboard: [[{ text: '↩️ Desfazer', callback_data: `undo:group:${created.group.id}` }]],
           },
@@ -437,6 +508,7 @@ export class TelegramBotService {
         source: 'telegram',
       });
 
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       this.lastActionByChat.set(chatId, {
         kind: 'tx',
         id: created.id,
@@ -446,11 +518,17 @@ export class TelegramBotService {
       await this.client.sendMessage(
         chatId,
         this.buildTransactionMessage(created, categories, 'status'),
-        { replyMarkup: this.buildStatusKeyboard(created) },
+        {
+          replyToMessageId: message.message_id,
+          replyMarkup: this.buildStatusKeyboard(created),
+        },
       );
     } catch (err) {
+      this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
       const msg = err instanceof DomainError ? err.message : 'Erro inesperado ao registrar o lançamento.';
-      await this.client.sendMessage(chatId, `⚠️ ${msg}`);
+      await this.client.sendMessage(chatId, `⚠️ ${msg}`, {
+        replyToMessageId: message.message_id,
+      });
     }
   }
 

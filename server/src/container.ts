@@ -12,7 +12,9 @@ import { SqliteOverviewMetricsReader } from './repositories/sqlite/sqlite-overvi
 import { SqlitePurchasePlanRepository } from './repositories/sqlite/sqlite-purchase-plan-repository.js';
 import { SqliteRecurrenceRepository } from './repositories/sqlite/sqlite-recurrence-repository.js';
 import { SqliteSavingsBoxRepository } from './repositories/sqlite/sqlite-savings-box-repository.js';
+import { SqliteTelegramStateRepository } from './repositories/sqlite/sqlite-telegram-state-repository.js';
 import { SqliteTransactionRepository } from './repositories/sqlite/sqlite-transaction-repository.js';
+import { AppsScriptInboxClient } from './repositories/telegram/apps-script-inbox-client.js';
 import { HttpTelegramBotClient } from './repositories/telegram/http-telegram-client.js';
 import { createAccountsRouter } from './routes/accounts.js';
 import { createCategoriesRouter } from './routes/categories.js';
@@ -150,6 +152,11 @@ export function createAppContainer(): {
         {
           allowedChatIds: env.telegramAllowedChatIds,
           pollingTimeoutSec: env.telegramPollingTimeoutSec,
+          stateRepo: new SqliteTelegramStateRepository(db),
+          updateSource:
+            env.telegramInboxUrl && env.telegramInboxSecret
+              ? new AppsScriptInboxClient(env.telegramInboxUrl, env.telegramInboxSecret)
+              : undefined,
         },
       )
     : null;

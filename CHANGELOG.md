@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Inbox 24/7 via Google Apps Script (`integrations/google-apps-script/Code.gs`)**: modo opcional para receber mensagens do Telegram via webhook gratuito em Planilha Google (sem limite de 24h), com suporte a 2+ `chat_id`s, deduplicação persistente `(chat_id, message_id)` e offset no SQLite, uso da data real (`message.date`) no fuso `America/Sao_Paulo` e resposta em *reply*.
 - **Bot do Telegram opcional (long polling local)**: envio de gastos/entradas por mensagem curta em PT-BR (ex.: `almoço 35,90`, `uber 24,50 nubank`, `notebook 3000 10x inter`) com parser determinístico offline, origem `telegram`, whitelist por `TELEGRAM_ALLOWED_CHAT_IDS`, botão inline **Desfazer** e comandos `/resumo`, `/desfazer` e `/ajuda`.
 - **Caixinhas de metas (`savings_boxes` e `savings_box_movements`)**: nova aba **Caixinhas** (acessível no menu lateral, na navegação mobile e pela Visão geral) para criar metas com valor-alvo em centavos, prazo opcional com sugestão de aporte mensal, barra de progresso, registro atômico de depósitos/resgates e histórico de movimentações.
 - Backup automático do SQLite no encerramento do servidor/Docker (`SIGTERM`/`SIGINT`), snapshot automático via `pagehide` ao fechar a aba (com cooldown), histórico de backups em `./data/backups/` e botão rápido **Fazer backup** na barra lateral e no mobile.
