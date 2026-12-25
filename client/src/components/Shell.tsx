@@ -50,7 +50,7 @@ const DESKTOP_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDashboar
   { id: 'plans', label: 'Planos', icon: ShoppingBag },
   { id: 'goals', label: 'Caixinhas', icon: PiggyBank },
   { id: 'projection', label: 'Projeção', icon: CalendarRange },
-  { id: 'categories', label: 'Categorias & CSV', icon: SlidersHorizontal },
+  { id: 'categories', label: 'Categorias & dados', icon: SlidersHorizontal },
 ];
 
 const MOBILE_BOTTOM_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDashboard }> = [
@@ -103,12 +103,15 @@ export function Shell({
           </span>
           <div>
             <span
-              className="font-brand block text-lg font-bold tracking-tight"
-              style={{ color: 'var(--m-sidebar-active-text)' }}
+              className="font-brand block text-2xl font-medium tracking-tight leading-none"
+              style={{ color: 'var(--m-sidebar-text)' }}
             >
               Financeiro
             </span>
-            <span className="block text-[11px] uppercase tracking-widest opacity-75">
+            <span
+              className="mt-1 block text-[11px] font-bold uppercase tracking-widest"
+              style={{ color: 'var(--m-sidebar-muted)' }}
+            >
               Pessoal · Local
             </span>
           </div>
@@ -116,27 +119,30 @@ export function Shell({
 
         {/* Seletor de Competência na Sidebar */}
         <div
-          className="mb-5 flex items-center justify-between rounded-[12px] px-2 py-1.5"
-          style={{ backgroundColor: 'rgba(255, 255, 255, 0.08)' }}
+          className="mb-5 flex items-center justify-between rounded-[12px] border px-2 py-1.5"
+          style={{
+            backgroundColor: 'var(--m-sidebar-pill-bg)',
+            borderColor: 'var(--m-sidebar-border)',
+          }}
         >
           <button
             type="button"
             onClick={() => onChangeMonth(shiftMonth(month, -1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-75"
             aria-label="Mês anterior"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
           <span
             className="text-xs font-semibold capitalize"
-            style={{ color: 'var(--m-sidebar-active-text)' }}
+            style={{ color: 'var(--m-sidebar-text)' }}
           >
             {formatMonthLabel(month)}
           </span>
           <button
             type="button"
             onClick={() => onChangeMonth(shiftMonth(month, 1))}
-            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/10"
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:opacity-75"
             aria-label="Próximo mês"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -173,7 +179,7 @@ export function Shell({
             type="button"
             onClick={onQuickBackup}
             disabled={backupStatus === 'saving'}
-            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-white/10 disabled:opacity-60"
+            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)] disabled:opacity-60"
           >
             {backupStatus === 'saved' ? (
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -193,7 +199,7 @@ export function Shell({
             type="button"
             onClick={onTogglePrivacy}
             aria-pressed={isPrivate}
-            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-white/10"
+            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)]"
           >
             {isPrivate ? (
               <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -206,7 +212,7 @@ export function Shell({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-white/10"
+            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)]"
           >
             {dark ? (
               <Sun className="h-4 w-4" aria-hidden="true" />

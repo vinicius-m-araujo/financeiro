@@ -27,6 +27,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Removido o backend legado em Node.js/Hono (`server/`) após validação completa do backend em **.NET 10 LTS** (`backend/Financeiro.slnx`).
 
 ### Alterado
+- Nova paleta editorial **Warm Ivory / Warm Charcoal** aplicada em todas as telas (claro e escuro): fontes **`Newsreader`** (títulos) + **`Plus Jakarta Sans`** (corpo e números `tabular-nums`), sidebar creme/carvão, card hero **Sobra prevista** em verde sólido, terracota para saídas e badges pílula âmbar para pendentes.
 - `package.json`, `AGENTS.md` e `docs/blueprint.md` atualizados para a stack **React 19 + .NET 10 LTS + EF Core SQLite**.
 - Extrato: adicionado filtro de meio de pagamento (**Todos os meios**, **Só cartões**, **Sem cartão** ou cartão específico).
 - Cartões: cards compactos clicáveis em grid que abrem um modal com a fatura detalhada, substituindo a lista lateral fixa.

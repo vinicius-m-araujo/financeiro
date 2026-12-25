@@ -164,14 +164,17 @@ export function OverviewTab({
         aria-label="Métricas financeiras principais"
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {/* Card 1: Saldo / Sobra Projetada (Hero com glow sutil) */}
-        <div className="m-balance-card flex flex-col justify-between gap-2 p-5 sm:p-6">
+        {/* Card 1: Saldo / Sobra Projetada (Hero verde sólido editorial) */}
+        <div className="m-hero-card flex flex-col justify-between gap-2 p-5 sm:p-6">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-[var(--m-text-secondary)]">Sobra prevista</span>
+            <span className="text-sm font-medium" style={{ color: 'var(--m-hero-subtle)' }}>
+              Sobra prevista
+            </span>
             <button
               type="button"
               onClick={() => onNavigate('transactions')}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--m-text-secondary)] hover:text-[var(--m-primary)]"
+              className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-white/15"
+              style={{ color: 'var(--m-hero-fg)' }}
               aria-label="Abrir extrato completo"
             >
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -179,24 +182,15 @@ export function OverviewTab({
           </div>
 
           {loading ? (
-            <div className="m-skeleton h-8 w-36" />
+            <div className="h-8 w-36 rounded-lg bg-white/20" />
           ) : (
-            <div className="font-brand text-2xl font-bold tracking-tight">
+            <div className="text-3xl font-bold tracking-tight">
               <MoneyValue cents={projectedBalance} signed hidden={isPrivate} />
             </div>
           )}
 
-          <div className="text-xs font-medium">
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5"
-              style={{
-                backgroundColor: 'var(--m-primary-container)',
-                color:
-                  realizedBalance < 0 ? 'var(--app-expense)' : 'var(--app-income)',
-              }}
-            >
-              <MoneyValue cents={realizedBalance} signed hidden={isPrivate} /> realizado
-            </span>
+          <div className="text-xs font-medium" style={{ color: 'var(--m-hero-subtle)' }}>
+            <MoneyValue cents={realizedBalance} signed hidden={isPrivate} /> já realizado
           </div>
         </div>
 
@@ -652,9 +646,9 @@ export function OverviewTab({
                         backgroundColor:
                           tx.status === 'paid'
                             ? 'var(--m-primary-container)'
-                            : 'var(--m-surface-card-hover)',
+                            : 'var(--app-pending-bg)',
                         color:
-                          tx.status === 'paid' ? 'var(--app-income)' : 'var(--app-pending)',
+                          tx.status === 'paid' ? 'var(--app-paid-fg)' : 'var(--app-pending)',
                       }}
                       title="Alternar status pago/pendente"
                     >

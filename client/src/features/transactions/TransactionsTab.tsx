@@ -264,9 +264,9 @@ export function TransactionsTab({
                         backgroundColor:
                           tx.status === 'paid'
                             ? 'var(--m-primary-container)'
-                            : 'var(--m-surface-card-hover)',
+                            : 'var(--app-pending-bg)',
                         color:
-                          tx.status === 'paid' ? 'var(--app-income)' : 'var(--app-pending)',
+                          tx.status === 'paid' ? 'var(--app-paid-fg)' : 'var(--app-pending)',
                       }}
                       title="Alternar status pago/pendente"
                     >
