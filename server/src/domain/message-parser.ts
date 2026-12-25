@@ -5,6 +5,7 @@ import type {
   AccountRecord,
   CategoryRecord,
   CreditCardRecord,
+  RecurrenceFrequency,
   TransactionStatus,
   TransactionType,
 } from './types.js';
@@ -23,6 +24,7 @@ export interface ParsedQuickMessage {
   transactionDate: string;
   status: TransactionStatus;
   installmentCount: number;
+  recurrenceFrequency: RecurrenceFrequency | null;
   categoryId: number | null;
   accountId: number | null;
   creditCardId: number | null;
@@ -278,6 +280,38 @@ function extractDate(
   return { transactionDate: todayDateKey, remainingText: text };
 }
 
+function extractRecurrence(text: string): {
+  frequency: RecurrenceFrequency | null;
+  remainingText: string;
+} {
+  const cleanedYearlyTag = text.replace(/#anual\b/gi, '');
+  if (cleanedYearlyTag !== text) {
+    return { frequency: 'yearly', remainingText: cleanedYearlyTag };
+  }
+  const cleanedMonthlyTag = text
+    .replace(/#recorrente\b/gi, '')
+    .replace(/#mensal\b/gi, '')
+    .replace(/#fixo\b/gi, '')
+    .replace(/#fixa\b/gi, '');
+  if (cleanedMonthlyTag !== text) {
+    return { frequency: 'monthly', remainingText: cleanedMonthlyTag };
+  }
+
+  const normalized = normalizeText(text);
+  for (const term of ['todo ano', 'anual', 'anualmente']) {
+    if (containsWholeTerm(normalized, term)) {
+      return { frequency: 'yearly', remainingText: removeNormalizedTerm(text, term) };
+    }
+  }
+  for (const term of ['todo mes', 'mensal', 'mensalmente', 'recorrente', 'fixo', 'fixa']) {
+    if (containsWholeTerm(normalized, term)) {
+      return { frequency: 'monthly', remainingText: removeNormalizedTerm(text, term) };
+    }
+  }
+
+  return { frequency: null, remainingText: text };
+}
+
 function extractInstallments(text: string): { installmentCount: number; remainingText: string } {
   const match = text.match(/(?:^|\s)(\d{1,3})x(?=\s|$)/i);
   if (!match) {
@@ -450,7 +484,8 @@ export function parseQuickMessage(rawText: string, context: MessageParseContext)
   const originalNormalized = normalizeText(trimmed);
 
   const dateStep = extractDate(trimmed, context.todayDateKey);
-  const installmentStep = extractInstallments(dateStep.remainingText);
+  const recurrenceStep = extractRecurrence(dateStep.remainingText);
+  const installmentStep = extractInstallments(recurrenceStep.remainingText);
   const statusStep = extractStatus(installmentStep.remainingText);
   const amountStep = extractAmount(statusStep.remainingText);
 
@@ -478,6 +513,7 @@ export function parseQuickMessage(rawText: string, context: MessageParseContext)
     transactionDate: dateStep.transactionDate,
     status,
     installmentCount: installmentStep.installmentCount,
+    recurrenceFrequency: installmentStep.installmentCount > 1 ? null : recurrenceStep.frequency,
     categoryId,
     accountId: accountMatch.entity?.id ?? null,
     creditCardId: cardMatch.entity?.id ?? null,

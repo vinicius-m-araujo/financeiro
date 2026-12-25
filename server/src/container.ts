@@ -153,6 +153,7 @@ export function createAppContainer(): {
           allowedChatIds: env.telegramAllowedChatIds,
           pollingTimeoutSec: env.telegramPollingTimeoutSec,
           stateRepo: new SqliteTelegramStateRepository(db),
+          recurrenceService,
           updateSource:
             env.telegramInboxUrl && env.telegramInboxSecret
               ? new AppsScriptInboxClient(env.telegramInboxUrl, env.telegramInboxSecret)

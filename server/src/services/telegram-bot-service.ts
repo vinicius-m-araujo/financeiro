@@ -1,4 +1,5 @@
 import type { Clock } from '../domain/clock.js';
+import { calculateInvoiceMonth } from '../domain/credit-card.js';
 import { addMonths, monthKeyFromDate } from '../domain/dates.js';
 import { DomainError } from '../domain/errors.js';
 import { parseQuickMessage } from '../domain/message-parser.js';
@@ -21,9 +22,13 @@ import type { TelegramStateRepository } from '../repositories/ports/telegram-sta
 import type { TelegramUpdateSource } from '../repositories/ports/telegram-update-source.js';
 import type { InstallmentService } from './installment-service.js';
 import type { OverviewService } from './overview-service.js';
+import type { RecurrenceService } from './recurrence-service.js';
 import type { TransactionService } from './transaction-service.js';
 
-type LastAction = { kind: 'tx'; id: number; description: string } | { kind: 'group'; id: number; description: string };
+type LastAction =
+  | { kind: 'tx'; id: number; description: string }
+  | { kind: 'group'; id: number; description: string }
+  | { kind: 'rec'; id: number; description: string };
 
 function formatCentsBrl(cents: number): string {
   const negative = cents < 0;
@@ -70,6 +75,7 @@ export interface TelegramBotConfig {
   pollingTimeoutSec?: number;
   stateRepo?: TelegramStateRepository;
   updateSource?: TelegramUpdateSource;
+  recurrenceService?: RecurrenceService;
 }
 
 export class TelegramBotService {
@@ -77,6 +83,7 @@ export class TelegramBotService {
   private readonly pollingTimeoutSec: number;
   private readonly stateRepo?: TelegramStateRepository;
   private readonly updateSource: TelegramUpdateSource;
+  private readonly recurrenceService?: RecurrenceService;
   private readonly lastActionByChat = new Map<string, LastAction>();
   private abortController: AbortController | null = null;
   private loopPromise: Promise<void> | null = null;
@@ -96,6 +103,7 @@ export class TelegramBotService {
     this.allowedChatIds = new Set(config.allowedChatIds.map((id) => id.trim()).filter(Boolean));
     this.pollingTimeoutSec = config.pollingTimeoutSec ?? 30;
     this.stateRepo = config.stateRepo;
+    this.recurrenceService = config.recurrenceService;
     this.updateSource = config.updateSource ?? {
       mode: 'polling',
       fetchUpdates: (offset, timeoutSec, signal) => this.client.getUpdates(offset, timeoutSec, signal),
@@ -243,9 +251,14 @@ export class TelegramBotService {
     }
 
     const data = query.data ?? '';
-    const undoMatch = data.match(/^undo:(tx|group):(\d+)$/);
+    const undoMatch = data.match(/^undo:(tx|group|rec):(\d+)$/);
     if (undoMatch) {
-      await this.handleUndoCallback(query, chatId, undoMatch[1] as 'tx' | 'group', Number(undoMatch[2]));
+      await this.handleUndoCallback(
+        query,
+        chatId,
+        undoMatch[1] as 'tx' | 'group' | 'rec',
+        Number(undoMatch[2]),
+      );
       return;
     }
 
@@ -273,7 +286,7 @@ export class TelegramBotService {
   private async handleUndoCallback(
     query: TelegramCallbackQuery,
     chatId: string,
-    kind: 'tx' | 'group',
+    kind: 'tx' | 'group' | 'rec',
     id: number,
   ): Promise<void> {
     try {
@@ -379,9 +392,16 @@ export class TelegramBotService {
     }
   }
 
-  private performUndo(kind: 'tx' | 'group', id: number): void {
+  private performUndo(kind: 'tx' | 'group' | 'rec', id: number): void {
     if (kind === 'group') {
       this.installmentService.deleteGroup(id);
+      return;
+    }
+    if (kind === 'rec') {
+      if (!this.recurrenceService) {
+        throw new DomainError('Serviço de recorrência indisponível.', 500, 'INTERNAL_ERROR');
+      }
+      this.recurrenceService.delete(id);
       return;
     }
     this.transactionService.delete(id);
@@ -454,6 +474,57 @@ export class TelegramBotService {
       const categoryName = categories.find((c) => c.id === parsed.categoryId)?.name ?? 'Sem categoria';
       const cardName = creditCards.find((c) => c.id === parsed.creditCardId)?.name ?? null;
       const accountName = accounts.find((a) => a.id === parsed.accountId)?.name ?? null;
+
+      if (parsed.recurrenceFrequency && this.recurrenceService) {
+        const card = parsed.creditCardId
+          ? creditCards.find((c) => c.id === parsed.creditCardId) ?? null
+          : null;
+        const startMonth = card
+          ? calculateInvoiceMonth(parsed.transactionDate, card.closingDay)
+          : monthKeyFromDate(parsed.transactionDate);
+        const dayOfMonth = Number(parsed.transactionDate.slice(8, 10)) || 1;
+
+        const rule = this.recurrenceService.create({
+          description: parsed.description,
+          type: parsed.type,
+          amountCents: parsed.amountCents,
+          frequency: parsed.recurrenceFrequency,
+          dayOfMonth,
+          categoryId: parsed.categoryId,
+          accountId: parsed.accountId,
+          creditCardId: parsed.creditCardId,
+          startMonth,
+          initialStatus: parsed.status,
+        });
+
+        this.stateRepo?.markMessageProcessed(chatId, message.message_id, updateId);
+        this.lastActionByChat.set(chatId, {
+          kind: 'rec',
+          id: rule.id,
+          description: `${parsed.description} (${parsed.recurrenceFrequency === 'yearly' ? 'anual' : 'mensal'})`,
+        });
+
+        const freqLabel = parsed.recurrenceFrequency === 'yearly' ? 'Anual' : 'Mensal';
+        const confirmation = [
+          `🔁 Recorrência criada (${freqLabel})`,
+          `• Descrição: ${parsed.description}`,
+          `• Valor: ${formatCentsBrl(parsed.amountCents)}`,
+          `• Categoria: ${categoryName}`,
+          cardName ? `• Cartão: ${cardName}` : accountName ? `• Conta: ${accountName}` : null,
+          `• Início: ${startMonth} (dia ${dayOfMonth})`,
+          `• Status inicial: ${parsed.status === 'paid' ? 'Pago' : 'Pendente'}`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        await this.client.sendMessage(chatId, confirmation, {
+          replyToMessageId: message.message_id,
+          replyMarkup: {
+            inline_keyboard: [[{ text: '↩️ Desfazer', callback_data: `undo:rec:${rule.id}` }]],
+          },
+        });
+        return;
+      }
 
       if (parsed.installmentCount > 1) {
         const created = this.installmentService.createPurchase({
@@ -661,6 +732,8 @@ export class TelegramBotService {
       '• almoço 35,90',
       '• uber 24,50 nubank',
       '• notebook 3000 10x inter',
+      '• netflix 55,90 mensal nubank',
+      '• seguro 1200 anual',
       '• recebi salário 5000',
       '• mercado ontem 182,40',
       '• aluguel 1500 pendente',

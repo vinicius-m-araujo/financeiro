@@ -35,6 +35,7 @@ describe('parseQuickMessage', () => {
       transactionDate: '2026-12-24',
       status: 'pending',
       installmentCount: 1,
+      recurrenceFrequency: null,
       categoryId: 2,
       accountId: null,
       creditCardId: null,
@@ -100,6 +101,19 @@ describe('parseQuickMessage', () => {
 
     const archived = parseQuickMessage('café 12 antigo', context);
     assert.equal(archived.creditCardId, null);
+  });
+
+  it('interpreta compras recorrentes mensais e anuais', () => {
+    const monthly = parseQuickMessage('netflix 55,90 mensal nubank', context);
+    assert.equal(monthly.recurrenceFrequency, 'monthly');
+    assert.equal(monthly.amountCents, 5590);
+    assert.equal(monthly.creditCardId, 20);
+    assert.equal(monthly.description, 'Netflix');
+
+    const yearly = parseQuickMessage('seguro 1200 anual', context);
+    assert.equal(yearly.recurrenceFrequency, 'yearly');
+    assert.equal(yearly.amountCents, 120000);
+    assert.equal(yearly.description, 'Seguro');
   });
 
   it('falha com ValidationError quando não há valor válido', () => {
