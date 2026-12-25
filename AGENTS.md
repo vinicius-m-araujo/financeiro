@@ -8,14 +8,15 @@ Consulte também [docs/blueprint.md](docs/blueprint.md) antes de iniciar novas f
 
 ## 1. Visão Geral & Comandos
 
-- **Arquitetura de execução**: App web local em **container único Docker** (`Dockerfile` + `docker-compose.yml`). Em produção, o backend Node/Hono serve a API (`/api/*`) e os arquivos estáticos do frontend (`client/dist`).
+- **Arquitetura de execução**: App web local em **container único Docker** (`Dockerfile` + `docker-compose.yml`). Em produção, o backend **.NET 10 LTS** (ASP.NET Core Minimal APIs) serve a API (`/api/*`) e os arquivos estáticos do frontend (`wwwroot/`).
 - **Stack**:
-  - **Backend (`server/`)**: Node.js 24 LTS, TypeScript (`NodeNext`), Hono, Drizzle ORM, SQLite (`better-sqlite3` em modo WAL, persistido em `./data`).
+  - **Backend (`backend/`)**: **.NET 10 LTS**, C#, ASP.NET Core Minimal APIs, EF Core SQLite (`Microsoft.EntityFrameworkCore.Sqlite`, modo WAL, persistido em `./data`), testes com **xUnit**.
   - **Frontend (`client/`)**: React 19, Vite, Tailwind CSS v4, Lucide Icons, TypeScript (`Bundler`).
 - **Comandos principais (na raiz)**:
-  - `npm run dev` — sobe backend e frontend em paralelo
-  - `npm run typecheck` — valida TypeScript em `server` e `client`
-  - `npm run build` — gera `client/dist` e `server/dist`
+  - `npm run dev` — sobe API .NET (`dotnet watch`) e frontend Vite em paralelo
+  - `npm run typecheck` — valida TypeScript em `client` e compila `backend/Financeiro.slnx`
+  - `npm test` — executa testes xUnit (`dotnet test backend/Financeiro.slnx`)
+  - `npm run build` — gera `client/dist` e compila `backend/Financeiro.slnx` em `Release`
   - `docker compose up --build -d` — builda e sobe o container único local
 
 ---
@@ -24,19 +25,22 @@ Consulte também [docs/blueprint.md](docs/blueprint.md) antes de iniciar novas f
 
 Todo código novo no backend e no frontend deve respeitar fronteiras claras de responsabilidade.
 
-### 2.1 Backend (`server/src/`)
+### 2.1 Backend (`backend/src/`)
 
-Estrutura alvo por camadas:
+Estrutura por camadas (Clean Architecture):
 
 ```text
-server/src/
-├── domain/         # Entidades, tipos de domínio, erros de negócio e funções puras
-├── repositories/   # Interfaces (ports) + implementações concretas Drizzle/SQLite
-├── services/       # Casos de uso / orquestração de regras de negócio
-├── routes/         # Handlers Hono: parse/validação HTTP -> service -> JSON/status
-├── db/             # Conexão SQLite, schema Drizzle, inicialização e seed
-├── env.ts          # Variáveis de ambiente tipadas
-└── index.ts        # Composition root (instancia repos, services, routes e servidor)
+backend/
+├── Financeiro.slnx
+├── Directory.Build.props
+├── Directory.Packages.props
+├── src/
+│   ├── Financeiro.Domain/         # Entidades, erros e funções puras (zero dependências externas)
+│   ├── Financeiro.Application/    # Ports (interfaces), Services e TelegramBotService
+│   ├── Financeiro.Infrastructure/ # EF Core DbContext (snake_case), repositórios SQLite, Backup, HttpClient Telegram/Inbox
+│   └── Financeiro.Api/            # Composition root (Program.cs), Minimal APIs (/api/*), TelegramBotBackgroundService
+└── tests/
+    └── Financeiro.Tests/          # Testes xUnit (domínio + serviços + SQLite)
 ```
 
 Fluxo estrito de dependências:

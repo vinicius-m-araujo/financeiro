@@ -1,20 +1,19 @@
 {
   "name": "financeiro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Controle financeiro pessoal mensal local (React + Hono + SQLite em Docker)",
+  "description": "Controle financeiro pessoal mensal local (React + .NET 10 + EF Core SQLite em Docker)",
   "workspaces": [
-    "server",
     "client"
   ],
   "scripts": {
-    "dev": "concurrently -n server,client -c cyan,green \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
-    "dev:server": "npm run dev --workspace=server",
+    "dev": "concurrently -n api,client -c cyan,green \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "dotnet watch --project backend/src/Financeiro.Api/Financeiro.Api.csproj run",
     "dev:client": "npm run dev --workspace=client",
-    "build": "npm run build --workspace=client && npm run build --workspace=server",
-    "start": "npm run start --workspace=server",
-    "test": "npm test --workspace=server",
-    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=client"
+    "build": "npm run build --workspace=client && dotnet build backend/Financeiro.slnx -c Release",
+    "start": "dotnet run --project backend/src/Financeiro.Api/Financeiro.Api.csproj -c Release --no-build",
+    "test": "dotnet test backend/Financeiro.slnx",
+    "typecheck": "npm run typecheck --workspace=client && dotnet build backend/Financeiro.slnx --no-restore"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

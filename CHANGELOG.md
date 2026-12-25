@@ -23,7 +23,11 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Bot do Telegram: compras lançadas em cartão de crédito agora entram automaticamente com status `pending` (Pendente), salvo quando o usuário informa explicitamente `pago`/`#pago`.
 - Propagação de edições em lançamentos recorrentes: editar um lançamento vinculado a uma regra recorrente (ou atualizar a própria regra em Projeção) agora atualiza a `recurring_rule` e todas as ocorrências futuras ainda `pending` a partir do mês editado (preservando meses já pagos e oferecendo opção *Aplicar alterações também aos próximos meses pendentes* no modal).
 
+### Removido
+- Removido o backend legado em Node.js/Hono (`server/`) após validação completa do backend em **.NET 10 LTS** (`backend/Financeiro.slnx`).
+
 ### Alterado
+- `package.json`, `AGENTS.md` e `docs/blueprint.md` atualizados para a stack **React 19 + .NET 10 LTS + EF Core SQLite**.
 - Extrato: adicionado filtro de meio de pagamento (**Todos os meios**, **Só cartões**, **Sem cartão** ou cartão específico).
 - Cartões: cards compactos clicáveis em grid que abrem um modal com a fatura detalhada, substituindo a lista lateral fixa.
 - Bot do Telegram: fluxo em etapas na mesma mensagem — pergunta **Pago / Pendente**, depois **Esse mês / Mês que vem** (quando for cartão de crédito), depois **categoria**, e ao final remove os botões e exibe um resumo da **saúde financeira** do mês.

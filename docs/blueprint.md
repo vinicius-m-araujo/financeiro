@@ -7,9 +7,9 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 | Dimensão | Decisão |
 | --- | --- |
 | **Modelo de execução** | App Web local em **container único Docker** (`docker compose up`) |
-| **Stack / Linguagem** | **TypeScript full-stack** (monorepo com npm workspaces: `client/` + `server/`) |
-| **Backend** | Node.js 24 LTS + **Hono** + **Drizzle ORM** + **SQLite** (arquivo local em volume `./data`) |
-| **Frontend** | **React** + **Vite** + **Tailwind CSS** (servido estaticamente pelo próprio Hono em produção) |
+| **Stack / Linguagem** | **React 19 + TypeScript (`client/`)** + **.NET 10 LTS / C# (`backend/`)** |
+| **Backend** | **.NET 10 LTS** + **ASP.NET Core Minimal APIs** + **EF Core SQLite** (arquivo local em volume `./data`) |
+| **Frontend** | **React** + **Vite** + **Tailwind CSS** (servido estaticamente pelo ASP.NET Core em `wwwroot/`) |
 | **Idioma & Moeda** | Português (PT-BR), valores em **BRL (`R$`)** armazenados em **centavos inteiros** |
 | **Tema & Acesso** | Tema Claro/Escuro alternável, layout responsivo (PC + celular na rede local), sem login |
 
@@ -60,9 +60,10 @@ Documento de definição técnica e de produto consolidado a partir do alinhamen
 financeiro/
 ├── docs/blueprint.md         # Este documento
 ├── client/                   # SPA React + Vite + Tailwind + TypeScript
-├── server/                   # API Hono + Drizzle ORM + SQLite + static server
+├── backend/                  # Solution .NET 10 (Domain, Application, Infrastructure, Api, Tests)
+├── integrations/             # Google Apps Script (Inbox 24/7 opcional para Telegram)
 ├── data/                     # Persistência do SQLite (volume Docker)
-├── Dockerfile                # Multi-stage build (client + server em 1 container)
+├── Dockerfile                # Multi-stage build (node:24 -> dotnet/sdk:10.0 -> aspnet:10.0)
 └── docker-compose.yml        # Orquestração local em 1 comando
 ```
 
