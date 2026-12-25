@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, History, PiggyBank, Plus, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, History, PiggyBank, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   createSavingsBox,
@@ -26,6 +26,14 @@ interface SavingsBoxesTabProps {
 
 const BOX_COLORS = ['#15803d', '#0ea5e9', '#6366f1', '#8b5cf6', '#f59e0b', '#ec4899'];
 
+function addMonthsClient(monthKey: string, delta: number): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  const totalMonths = year * 12 + (month - 1) + delta;
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  return `${String(nextYear).padStart(4, '0')}-${String(nextMonth).padStart(2, '0')}`;
+}
+
 export function SavingsBoxesTab({
   isPrivate,
   boxes,
@@ -34,6 +42,7 @@ export function SavingsBoxesTab({
   onRefresh,
 }: SavingsBoxesTabProps) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [movementTarget, setMovementTarget] = useState<{
     box: SavingsBox;
     type: SavingsMovementType;
@@ -48,14 +57,24 @@ export function SavingsBoxesTab({
   const [name, setName] = useState('');
   const [targetInput, setTargetInput] = useState('');
   const [initialInput, setInitialInput] = useState('');
+  const [monthlyInput, setMonthlyInput] = useState('');
+  const [createRecurring, setCreateRecurring] = useState(true);
   const [targetMonth, setTargetMonth] = useState('');
   const [color, setColor] = useState(BOX_COLORS[0]);
   const [notes, setNotes] = useState('');
+
+  // Form reserva de emergência
+  const [emMonthlyIncome, setEmMonthlyIncome] = useState('3000,00');
+  const [emMonths, setEmMonths] = useState('6');
+  const [emInitial, setEmInitial] = useState('');
+  const [emContribution, setEmContribution] = useState('500,00');
+  const [emCreateRecurring, setEmCreateRecurring] = useState(true);
 
   // Form aporte/resgate
   const [movAmountInput, setMovAmountInput] = useState('');
   const [movDate, setMovDate] = useState(todayDateKey);
   const [movNotes, setMovNotes] = useState('');
+  const [movCreateTransaction, setMovCreateTransaction] = useState(true);
 
   async function handleCreateBox(event: FormEvent) {
     event.preventDefault();
@@ -72,12 +91,22 @@ export function SavingsBoxesTab({
       return;
     }
 
+    const monthlyContributionCents = monthlyInput.trim()
+      ? parseBrlInputToCents(monthlyInput)
+      : null;
+    if (monthlyInput.trim() && (!monthlyContributionCents || monthlyContributionCents <= 0)) {
+      setError('Informe um aporte mensal válido ou deixe vazio.');
+      return;
+    }
+
     try {
       await createSavingsBox({
         name: name.trim(),
         targetAmountCents,
         initialAmountCents,
         targetMonth: targetMonth.trim() || null,
+        monthlyContributionCents,
+        createRecurringExpense: Boolean(monthlyContributionCents && createRecurring),
         color,
         notes: notes.trim() || null,
       });
@@ -85,11 +114,57 @@ export function SavingsBoxesTab({
       setName('');
       setTargetInput('');
       setInitialInput('');
+      setMonthlyInput('');
+      setCreateRecurring(true);
       setTargetMonth('');
       setNotes('');
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao criar caixinha.');
+    }
+  }
+
+  async function handleCreateEmergency(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+
+    const monthlyBaseCents = parseBrlInputToCents(emMonthlyIncome);
+    const monthsCount = Math.max(1, Math.round(Number(emMonths) || 0));
+    if (!monthlyBaseCents || monthlyBaseCents <= 0) {
+      setError('Informe o valor da renda ou gasto mensal.');
+      return;
+    }
+
+    const targetAmountCents = monthlyBaseCents * monthsCount;
+    const initialAmountCents = emInitial.trim() ? parseBrlInputToCents(emInitial) : 0;
+    if (initialAmountCents === null || initialAmountCents < 0) {
+      setError('Informe um saldo inicial válido ou deixe vazio.');
+      return;
+    }
+
+    const monthlyContributionCents = emContribution.trim()
+      ? parseBrlInputToCents(emContribution)
+      : null;
+    if (emContribution.trim() && (!monthlyContributionCents || monthlyContributionCents <= 0)) {
+      setError('Informe um aporte mensal válido ou deixe vazio.');
+      return;
+    }
+
+    try {
+      await createSavingsBox({
+        name: `Reserva de Emergência (${monthsCount} meses)`,
+        targetAmountCents,
+        initialAmountCents,
+        monthlyContributionCents,
+        createRecurringExpense: Boolean(monthlyContributionCents && emCreateRecurring),
+        color: '#15803d',
+        notes: `Meta baseada em ${monthsCount}x R$ ${(monthlyBaseCents / 100).toFixed(2).replace('.', ',')} por mês`,
+      });
+      setEmergencyOpen(false);
+      setEmInitial('');
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao criar reserva de emergência.');
     }
   }
 
@@ -110,6 +185,7 @@ export function SavingsBoxesTab({
         amountCents,
         movementDate: movDate,
         notes: movNotes.trim() || null,
+        createTransaction: movCreateTransaction,
       });
       setMovementTarget(null);
       setMovAmountInput('');
@@ -157,10 +233,20 @@ export function SavingsBoxesTab({
           </p>
         </div>
 
-        <button type="button" onClick={() => setCreateOpen(true)} className="m-btn-primary">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nova caixinha
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setEmergencyOpen(true)}
+            className="m-btn-secondary"
+          >
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            Reserva de emergência
+          </button>
+          <button type="button" onClick={() => setCreateOpen(true)} className="m-btn-primary">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nova caixinha
+          </button>
+        </div>
       </header>
 
       <section className="m-balance-card grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
@@ -301,9 +387,16 @@ export function SavingsBoxesTab({
                 <button
                   type="button"
                   onClick={() => {
-                    setMovAmountInput('');
+                    setMovAmountInput(
+                      box.monthlySuggestedCents && box.remainingCents > 0
+                        ? (Math.min(box.monthlySuggestedCents, box.remainingCents) / 100)
+                            .toFixed(2)
+                            .replace('.', ',')
+                        : '',
+                    );
                     setMovDate(todayDateKey());
                     setMovNotes('');
+                    setMovCreateTransaction(true);
                     setMovementTarget({ box, type: 'deposit' });
                   }}
                   className="m-btn-primary flex-1"
@@ -318,6 +411,7 @@ export function SavingsBoxesTab({
                     setMovAmountInput('');
                     setMovDate(todayDateKey());
                     setMovNotes('');
+                    setMovCreateTransaction(true);
                     setMovementTarget({ box, type: 'withdraw' });
                   }}
                   className="m-btn-secondary flex-1 disabled:opacity-50"
@@ -378,31 +472,78 @@ export function SavingsBoxesTab({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Aporte mensal (R$, opcional)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={monthlyInput}
+                onChange={(e) => setMonthlyInput(e.target.value)}
+                placeholder="500,00"
+                className="m-input tabular-nums"
+              />
+            </div>
             <MonthPickerField
               label="Mês alvo (opcional)"
               value={targetMonth}
               onChange={setTargetMonth}
-              placeholder="Sem prazo"
+              placeholder="Automático"
               clearable
             />
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Cor
-              </label>
-              <div className="flex h-11 flex-wrap items-center gap-1.5">
-                {BOX_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setColor(c)}
-                    className={`h-6 w-6 rounded-full border-2 ${
-                      color === c ? 'border-[var(--m-text-primary)] scale-110' : 'border-transparent'
-                    }`}
-                    style={{ backgroundColor: c }}
-                    aria-label={`Cor ${c}`}
-                  />
-                ))}
-              </div>
+          </div>
+
+          {(() => {
+            const targetCents = parseBrlInputToCents(targetInput) ?? 0;
+            const initCents = parseBrlInputToCents(initialInput) ?? 0;
+            const monthlyCents = parseBrlInputToCents(monthlyInput) ?? 0;
+            const remaining = Math.max(0, targetCents - initCents);
+            if (remaining > 0 && monthlyCents > 0) {
+              const months = Math.ceil(remaining / monthlyCents);
+              const finishMonth = addMonthsClient(todayDateKey().slice(0, 7), Math.max(0, months - 1));
+              return (
+                <div
+                  className="space-y-2 rounded-xl p-3 text-xs"
+                  style={{ backgroundColor: 'var(--m-primary-container)' }}
+                >
+                  <p className="font-semibold text-[var(--m-primary)]">
+                    Guardando <MoneyValue cents={monthlyCents} hidden={isPrivate} />/mês, você
+                    atinge a meta em {months} {months === 1 ? 'mês' : 'meses'} (previsão:{' '}
+                    {finishMonth}).
+                  </p>
+                  <label className="flex cursor-pointer items-center gap-2 text-[var(--m-text-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={createRecurring}
+                      onChange={(e) => setCreateRecurring(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--m-primary)]"
+                    />
+                    Lançar esse aporte como despesa recorrente mensal
+                  </label>
+                </div>
+              );
+            }
+            return null;
+          })()}
+
+          <div>
+            <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+              Cor
+            </label>
+            <div className="flex h-11 flex-wrap items-center gap-1.5">
+              {BOX_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setColor(c)}
+                  className={`h-6 w-6 rounded-full border-2 ${
+                    color === c ? 'border-[var(--m-text-primary)] scale-110' : 'border-transparent'
+                  }`}
+                  style={{ backgroundColor: c }}
+                  aria-label={`Cor ${c}`}
+                />
+              ))}
             </div>
           </div>
 
@@ -470,6 +611,21 @@ export function SavingsBoxesTab({
             />
           </div>
 
+          <label
+            className="flex cursor-pointer items-center gap-2 rounded-xl p-3 text-xs font-medium"
+            style={{ backgroundColor: 'var(--m-surface-subtle)' }}
+          >
+            <input
+              type="checkbox"
+              checked={movCreateTransaction}
+              onChange={(e) => setMovCreateTransaction(e.target.checked)}
+              className="h-4 w-4 accent-[var(--m-primary)]"
+            />
+            {movementTarget?.type === 'deposit'
+              ? 'Debitar no extrato do mês (cria despesa paga)'
+              : 'Creditar no extrato do mês (cria entrada recebida)'}
+          </label>
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -480,6 +636,146 @@ export function SavingsBoxesTab({
             </button>
             <button type="submit" className="m-btn-primary">
               {movementTarget?.type === 'deposit' ? 'Confirmar depósito' : 'Confirmar resgate'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={emergencyOpen}
+        onClose={() => setEmergencyOpen(false)}
+        title="Modelo: Reserva de Emergência"
+      >
+        <form onSubmit={(e) => void handleCreateEmergency(e)} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Renda / gasto mensal (R$)
+              </label>
+              <input
+                type="text"
+                required
+                inputMode="decimal"
+                value={emMonthlyIncome}
+                onChange={(e) => setEmMonthlyIncome(e.target.value)}
+                placeholder="3000,00"
+                className="m-input tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Meses de cobertura
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={36}
+                required
+                value={emMonths}
+                onChange={(e) => setEmMonths(e.target.value)}
+                className="m-input tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {[3, 6, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setEmMonths(String(m))}
+                className={Number(emMonths) === m ? 'm-btn-primary text-xs' : 'm-btn-secondary text-xs'}
+              >
+                {m} meses
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Aporte mensal (R$)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={emContribution}
+                onChange={(e) => setEmContribution(e.target.value)}
+                placeholder="500,00"
+                className="m-input tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
+                Já guardado (opcional)
+              </label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={emInitial}
+                onChange={(e) => setEmInitial(e.target.value)}
+                placeholder="0,00"
+                className="m-input tabular-nums"
+              />
+            </div>
+          </div>
+
+          {(() => {
+            const baseCents = parseBrlInputToCents(emMonthlyIncome) ?? 0;
+            const monthsCount = Math.max(1, Math.round(Number(emMonths) || 0));
+            const targetCents = baseCents * monthsCount;
+            const initCents = parseBrlInputToCents(emInitial) ?? 0;
+            const contribCents = parseBrlInputToCents(emContribution) ?? 0;
+            const remaining = Math.max(0, targetCents - initCents);
+            const monthsToGoal =
+              remaining > 0 && contribCents > 0 ? Math.ceil(remaining / contribCents) : null;
+            const finishMonth = monthsToGoal
+              ? addMonthsClient(todayDateKey().slice(0, 7), Math.max(0, monthsToGoal - 1))
+              : null;
+
+            return (
+              <div
+                className="space-y-2 rounded-xl p-3.5 text-xs"
+                style={{ backgroundColor: 'var(--m-primary-container)' }}
+              >
+                <p className="font-brand text-sm font-bold text-[var(--m-primary)]">
+                  Meta total: <MoneyValue cents={targetCents} hidden={isPrivate} />
+                </p>
+                {monthsToGoal && finishMonth ? (
+                  <p className="text-[var(--m-text-primary)]">
+                    Guardando <MoneyValue cents={contribCents} hidden={isPrivate} />/mês, você
+                    completa sua reserva em{' '}
+                    <strong>
+                      {monthsToGoal} {monthsToGoal === 1 ? 'mês' : 'meses'}
+                    </strong>{' '}
+                    (previsão: {finishMonth}).
+                  </p>
+                ) : (
+                  <p className="text-[var(--m-text-secondary)]">
+                    Informe o aporte mensal para calcular em quanto tempo você completa a reserva.
+                  </p>
+                )}
+                {contribCents > 0 && (
+                  <label className="flex cursor-pointer items-center gap-2 pt-1 text-[var(--m-text-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={emCreateRecurring}
+                      onChange={(e) => setEmCreateRecurring(e.target.checked)}
+                      className="h-4 w-4 accent-[var(--m-primary)]"
+                    />
+                    Lançar aporte mensal como despesa recorrente no mês
+                  </label>
+                )}
+              </div>
+            );
+          })()}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={() => setEmergencyOpen(false)} className="m-btn-secondary">
+              Cancelar
+            </button>
+            <button type="submit" className="m-btn-primary">
+              Criar reserva
             </button>
           </div>
         </form>

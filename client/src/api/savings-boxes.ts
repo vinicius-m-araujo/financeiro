@@ -38,6 +38,8 @@ export interface CreateSavingsBoxPayload {
   targetAmountCents: number;
   initialAmountCents?: number;
   targetMonth?: string | null;
+  monthlyContributionCents?: number | null;
+  createRecurringExpense?: boolean;
   color?: string;
   notes?: string | null;
 }
@@ -47,6 +49,7 @@ export interface RecordSavingsMovementPayload {
   amountCents: number;
   movementDate?: string;
   notes?: string | null;
+  createTransaction?: boolean;
 }
 
 export function fetchSavingsBoxes(): Promise<SavingsBoxesResponse> {

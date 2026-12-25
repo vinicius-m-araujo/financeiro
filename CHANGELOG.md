@@ -5,6 +5,7 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 ## [Unreleased]
 
 ### Adicionado
+- **Metas com aporte mensal recorrente & Reserva de Emergência**: opção de informar aporte mensal (calculando automaticamente o tempo/mês previsto até a meta e criando despesa mensal recorrente), débito/crédito automático no extrato ao guardar/resgatar na caixinha (marcado por padrão) e modal pronto de **Reserva de Emergência** (ex.: 3, 6 ou 12 meses).
 - **Recorrências via Bot do Telegram**: suporte a compras e entradas recorrentes mensais (`mensal`, `recorrente`, `todo mês`, `fixo`) e anuais (`anual`, `todo ano`) com criação automática da `recurring_rule`, materialização do mês inicial e botão inline **Desfazer**.
 - **Edição de cartões de crédito**: botão de editar nos cards da aba **Cartões** para alterar nome, dia de fechamento, vencimento, limite e cor (`PATCH /api/credit-cards/:id`).
 - **Inbox 24/7 via Google Apps Script (`integrations/google-apps-script/Code.gs`)**: modo opcional para receber mensagens do Telegram via webhook gratuito em Planilha Google (sem limite de 24h), com suporte a 2+ `chat_id`s, deduplicação persistente `(chat_id, message_id)` e offset no SQLite, uso da data real (`message.date`) no fuso `America/Sao_Paulo` e resposta em *reply*.

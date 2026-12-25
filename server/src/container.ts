@@ -117,7 +117,12 @@ export function createAppContainer(): {
     systemClock,
     recurrenceService,
   );
-  const savingsBoxService = new SavingsBoxService(savingsBoxRepo, systemClock);
+  const savingsBoxService = new SavingsBoxService(
+    savingsBoxRepo,
+    systemClock,
+    transactionService,
+    recurrenceService,
+  );
 
   const api = new Hono();
   api.onError(handleAppError);

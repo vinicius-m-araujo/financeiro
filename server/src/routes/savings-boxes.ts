@@ -8,6 +8,8 @@ const createBoxSchema = z.object({
   targetAmountCents: z.number().int().positive('Meta deve ser maior que zero'),
   initialAmountCents: z.number().int().min(0).default(0),
   targetMonth: z.string().nullable().optional(),
+  monthlyContributionCents: z.number().int().positive().nullable().optional(),
+  createRecurringExpense: z.boolean().optional(),
   color: z.string().trim().min(1).default('#15803d'),
   notes: z.string().nullable().optional(),
 });
@@ -26,6 +28,7 @@ const movementSchema = z.object({
   amountCents: z.number().int().positive('Valor deve ser maior que zero'),
   movementDate: z.string().optional(),
   notes: z.string().nullable().optional(),
+  createTransaction: z.boolean().optional(),
 });
 
 export function createSavingsBoxesRouter(service: SavingsBoxService): Hono {
