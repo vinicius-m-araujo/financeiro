@@ -1,10 +1,11 @@
-import { CheckCircle2, CreditCard as CardIcon, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, CreditCard as CardIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createCreditCard,
   deleteCreditCard,
   fetchCardInvoice,
   payCardInvoice,
+  updateCreditCard,
   type CardInvoiceResponse,
 } from '../../api/credit-cards';
 import {
@@ -53,6 +54,7 @@ export function CardsTab({
   const [selectedCardId, setSelectedCardId] = useState<number | null>(cards[0]?.id ?? null);
   const [invoice, setInvoice] = useState<CardInvoiceResponse | null>(null);
   const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [editingCardId, setEditingCardId] = useState<number | null>(null);
   const [instModalOpen, setInstModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,7 +103,33 @@ export function CardsTab({
     };
   }, [selectedCardId, month, cards, installmentGroups]);
 
-  async function handleCreateCard(event: FormEvent) {
+  function openCreateCardModal() {
+    setError(null);
+    setEditingCardId(null);
+    setCardName('');
+    setClosingDay('10');
+    setDueDay('17');
+    setLimitInput('');
+    setCardColor('#15803d');
+    setCardModalOpen(true);
+  }
+
+  function openEditCardModal(card: CreditCard) {
+    setError(null);
+    setEditingCardId(card.id);
+    setCardName(card.name);
+    setClosingDay(String(card.closingDay));
+    setDueDay(String(card.dueDay));
+    setLimitInput(
+      card.limitCents !== null
+        ? (card.limitCents / 100).toFixed(2).replace('.', ',')
+        : '',
+    );
+    setCardColor(card.color);
+    setCardModalOpen(true);
+  }
+
+  async function handleSaveCard(event: FormEvent) {
     event.preventDefault();
     setError(null);
     try {
@@ -110,19 +138,31 @@ export function CardsTab({
         setError('Informe um limite válido ou deixe em branco.');
         return;
       }
-      await createCreditCard({
+      const payload = {
         name: cardName.trim(),
         closingDay: Number(closingDay),
         dueDay: Number(dueDay),
         limitCents,
         color: cardColor,
-      });
+      };
+      if (editingCardId !== null) {
+        await updateCreditCard(editingCardId, payload);
+      } else {
+        await createCreditCard(payload);
+      }
       setCardModalOpen(false);
+      setEditingCardId(null);
       setCardName('');
       setLimitInput('');
       await onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao criar cartão.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : editingCardId !== null
+            ? 'Erro ao atualizar cartão.'
+            : 'Erro ao criar cartão.',
+      );
     }
   }
 
@@ -211,7 +251,7 @@ export function CardsTab({
             <Plus className="h-4 w-4" aria-hidden="true" />
             Compra parcelada
           </button>
-          <button type="button" onClick={() => setCardModalOpen(true)} className="m-btn-primary">
+          <button type="button" onClick={openCreateCardModal} className="m-btn-primary">
             <Plus className="h-4 w-4" aria-hidden="true" />
             Novo cartão
           </button>
@@ -224,7 +264,7 @@ export function CardsTab({
           title="Nenhum cartão cadastrado"
           description="Cadastre seus cartões com dia de fechamento e vencimento para acompanhar as faturas mensais."
           action={
-            <button type="button" onClick={() => setCardModalOpen(true)} className="m-btn-primary">
+            <button type="button" onClick={openCreateCardModal} className="m-btn-primary">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Cadastrar primeiro cartão
             </button>
@@ -261,17 +301,30 @@ export function CardsTab({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void deleteCreditCard(card.id).then(onRefresh);
-                      }}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
-                      aria-label="Excluir cartão"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditCardModal(card);
+                        }}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--m-primary)]"
+                        aria-label="Editar cartão"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteCreditCard(card.id).then(onRefresh);
+                        }}
+                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
+                        aria-label="Excluir cartão"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                   {card.limitCents && (
                     <p className="mt-2.5 text-xs text-[var(--m-text-secondary)]">
@@ -439,8 +492,15 @@ export function CardsTab({
         )}
       </section>
 
-      <Modal open={cardModalOpen} onClose={() => setCardModalOpen(false)} title="Novo cartão">
-        <form onSubmit={(e) => void handleCreateCard(e)} className="space-y-4">
+      <Modal
+        open={cardModalOpen}
+        onClose={() => {
+          setCardModalOpen(false);
+          setEditingCardId(null);
+        }}
+        title={editingCardId !== null ? 'Editar cartão' : 'Novo cartão'}
+      >
+        <form onSubmit={(e) => void handleSaveCard(e)} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Nome do cartão
@@ -511,11 +571,18 @@ export function CardsTab({
             </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={() => setCardModalOpen(false)} className="m-btn-secondary">
+            <button
+              type="button"
+              onClick={() => {
+                setCardModalOpen(false);
+                setEditingCardId(null);
+              }}
+              className="m-btn-secondary"
+            >
               Cancelar
             </button>
             <button type="submit" className="m-btn-primary">
-              Salvar cartão
+              {editingCardId !== null ? 'Salvar alterações' : 'Salvar cartão'}
             </button>
           </div>
         </form>
