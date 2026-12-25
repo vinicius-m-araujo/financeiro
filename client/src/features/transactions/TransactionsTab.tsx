@@ -55,6 +55,7 @@ export function TransactionsTab({
   const [typeFilter, setTypeFilter] = useState<'all' | TransactionType>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | TransactionStatus>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [cardFilter, setCardFilter] = useState<string>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -67,10 +68,20 @@ export function TransactionsTab({
       if (typeFilter !== 'all' && tx.type !== typeFilter) return false;
       if (statusFilter !== 'all' && tx.status !== statusFilter) return false;
       if (categoryFilter !== 'all' && String(tx.categoryId ?? '') !== categoryFilter) return false;
+      if (cardFilter === 'cards' && tx.creditCardId === null) return false;
+      if (cardFilter === 'no-card' && tx.creditCardId !== null) return false;
+      if (
+        cardFilter !== 'all' &&
+        cardFilter !== 'cards' &&
+        cardFilter !== 'no-card' &&
+        String(tx.creditCardId ?? '') !== cardFilter
+      ) {
+        return false;
+      }
       if (query && !tx.description.toLowerCase().includes(query)) return false;
       return true;
     });
-  }, [transactions, search, typeFilter, statusFilter, categoryFilter]);
+  }, [transactions, search, typeFilter, statusFilter, categoryFilter, cardFilter]);
 
   return (
     <div className="space-y-6">
@@ -99,7 +110,7 @@ export function TransactionsTab({
         </div>
       </header>
 
-      <div className="m-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="m-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative">
           <Search
             className="pointer-events-none absolute top-3.5 left-3.5 h-4 w-4 text-[var(--m-text-muted)]"
@@ -143,6 +154,21 @@ export function TransactionsTab({
           {categories.map((cat) => (
             <option key={cat.id} value={String(cat.id)}>
               {cat.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={cardFilter}
+          onChange={(e) => setCardFilter(e.target.value)}
+          className="m-input"
+        >
+          <option value="all">Todos os meios</option>
+          <option value="cards">Só cartões</option>
+          <option value="no-card">Sem cartão</option>
+          {cards.map((card) => (
+            <option key={card.id} value={String(card.id)}>
+              Cartão: {card.name}
             </option>
           ))}
         </select>

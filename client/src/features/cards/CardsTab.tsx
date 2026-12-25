@@ -51,8 +51,10 @@ export function CardsTab({
   onRefresh,
   onCreateCategory,
 }: CardsTabProps) {
-  const [selectedCardId, setSelectedCardId] = useState<number | null>(cards[0]?.id ?? null);
+  const [selectedCardId, setSelectedCardId] = useState<number | null>(null);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
   const [invoice, setInvoice] = useState<CardInvoiceResponse | null>(null);
+  const [invoiceTotals, setInvoiceTotals] = useState<Record<number, number>>({});
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCardId, setEditingCardId] = useState<number | null>(null);
   const [instModalOpen, setInstModalOpen] = useState(false);
@@ -77,16 +79,38 @@ export function CardsTab({
   useEffect(() => {
     if (cards.length === 0) {
       setSelectedCardId(null);
+      setInvoiceModalOpen(false);
       setInvoice(null);
+      setInvoiceTotals({});
       return;
     }
-    if (!selectedCardId || !cards.some((c) => c.id === selectedCardId)) {
-      setSelectedCardId(cards[0].id);
+    if (selectedCardId && !cards.some((c) => c.id === selectedCardId)) {
+      setSelectedCardId(null);
+      setInvoiceModalOpen(false);
+      setInvoice(null);
     }
-  }, [cards, selectedCardId]);
+    let cancelled = false;
+    Promise.all(
+      cards.map(async (card) => {
+        try {
+          const data = await fetchCardInvoice(card.id, month);
+          return [card.id, data.totalCents] as const;
+        } catch {
+          return [card.id, 0] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (!cancelled) {
+        setInvoiceTotals(Object.fromEntries(entries));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cards, month, installmentGroups, selectedCardId]);
 
   useEffect(() => {
-    if (!selectedCardId) {
+    if (!selectedCardId || !invoiceModalOpen) {
       setInvoice(null);
       return;
     }
@@ -101,7 +125,7 @@ export function CardsTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedCardId, month, cards, installmentGroups]);
+  }, [selectedCardId, invoiceModalOpen, month, cards, installmentGroups]);
 
   function openCreateCardModal() {
     setError(null);
@@ -271,121 +295,84 @@ export function CardsTab({
           }
         />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="space-y-3">
-            {cards.map((card) => {
-              const active = card.id === selectedCardId;
-              return (
-                <div
-                  key={card.id}
-                  onClick={() => setSelectedCardId(card.id)}
-                  className="m-card cursor-pointer p-4 transition-all"
-                  style={{
-                    borderColor: active ? 'var(--m-border-focus)' : 'var(--m-border)',
-                    boxShadow: active ? 'var(--m-glow-primary)' : 'none',
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
-                        style={{ backgroundColor: card.color }}
-                      >
-                        <CardIcon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <p className="font-brand text-sm font-semibold">{card.name}</p>
-                        <p className="text-xs text-[var(--m-text-secondary)]">
-                          Fecha dia {card.closingDay} · Vence dia {card.dueDay}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openEditCardModal(card);
-                        }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--m-primary)]"
-                        aria-label="Editar cartão"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void deleteCreditCard(card.id).then(onRefresh);
-                        }}
-                        className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
-                        aria-label="Excluir cartão"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                  {card.limitCents && (
-                    <p className="mt-2.5 text-xs text-[var(--m-text-secondary)]">
-                      Limite: <MoneyValue cents={card.limitCents} hidden={isPrivate} />
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="m-card p-5 sm:p-6 lg:col-span-2">
-            {selectedCard && invoice ? (
-              <div className="space-y-5">
-                <div
-                  className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"
-                  style={{ borderColor: 'var(--m-border)' }}
-                >
-                  <div>
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                      style={{
-                        backgroundColor: 'var(--m-primary-container)',
-                        color: 'var(--m-primary)',
-                      }}
-                    >
-                      Crédito
-                    </span>
-                    <h2 className="font-brand mt-1.5 text-lg font-semibold">
-                      Fatura {selectedCard.name} ·{' '}
-                      <span className="capitalize">{formatMonthLabel(month)}</span>
-                    </h2>
-                    <p className="text-xs text-[var(--m-text-secondary)]">
-                      Pago: <MoneyValue cents={invoice.paidCents} hidden={isPrivate} /> · Pendente:{' '}
-                      <MoneyValue cents={invoice.pendingCents} hidden={isPrivate} />
-                    </p>
-                  </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {cards.map((card) => {
+            const totalCents = invoiceTotals[card.id] ?? 0;
+            const usagePct = card.limitCents
+              ? Math.min(100, Math.round((totalCents / card.limitCents) * 100))
+              : null;
+            return (
+              <div
+                key={card.id}
+                onClick={() => {
+                  setSelectedCardId(card.id);
+                  setInvoiceModalOpen(true);
+                }}
+                className="m-card cursor-pointer p-4 transition-all hover:border-[var(--m-border-focus)]"
+              >
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <span className="font-brand text-xl font-bold text-[var(--app-expense)]">
-                      <MoneyValue cents={-invoice.totalCents} signed hidden={isPrivate} />
+                    <span
+                      className="flex h-10 w-10 items-center justify-center rounded-xl text-white"
+                      style={{ backgroundColor: card.color }}
+                    >
+                      <CardIcon className="h-4 w-4" aria-hidden="true" />
                     </span>
-                    {invoice.pendingCents > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => void handlePayInvoice()}
-                        className="m-btn-primary"
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        Pagar fatura
-                      </button>
-                    )}
+                    <div>
+                      <p className="font-brand text-sm font-semibold">{card.name}</p>
+                      <p className="text-xs text-[var(--m-text-secondary)]">
+                        Fecha dia {card.closingDay} · Vence dia {card.dueDay}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditCardModal(card);
+                      }}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--m-primary)]"
+                      aria-label="Editar cartão"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void deleteCreditCard(card.id).then(onRefresh);
+                      }}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:text-[var(--app-expense)]"
+                      aria-label="Excluir cartão"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
 
-                {selectedCard.limitCents && (
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs text-[var(--m-text-secondary)]">
-                      <span>Uso do limite na fatura</span>
-                      <span className="tabular-nums font-medium">
-                        {Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%
+                <div className="mt-4 flex items-end justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--m-border)' }}>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--m-text-muted)]">
+                      Fatura em {month}
+                    </p>
+                    <p className="font-brand text-lg font-bold text-[var(--app-expense)]">
+                      <MoneyValue cents={-totalCents} signed hidden={isPrivate} />
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-[var(--m-primary)]">
+                    Ver compras →
+                  </span>
+                </div>
+
+                {card.limitCents && usagePct !== null && (
+                  <div className="mt-3 space-y-1">
+                    <div className="flex justify-between text-[11px] text-[var(--m-text-secondary)]">
+                      <span>
+                        Limite: <MoneyValue cents={card.limitCents} hidden={isPrivate} />
                       </span>
+                      <span className="tabular-nums font-medium">{usagePct}%</span>
                     </div>
                     <div
                       className="h-[3px] w-full overflow-hidden rounded-full"
@@ -394,55 +381,16 @@ export function CardsTab({
                       <div
                         className="h-full rounded-full transition-all"
                         style={{
-                          width: `${Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%`,
+                          width: `${usagePct}%`,
                           backgroundColor: 'var(--m-primary)',
                         }}
                       />
                     </div>
                   </div>
                 )}
-
-                {invoice.items.length === 0 ? (
-                  <EmptyState
-                    icon={CardIcon}
-                    title="Fatura zerada neste mês"
-                    description="Nenhum lançamento alocado para esta competência."
-                  />
-                ) : (
-                  <ul className="divide-y" style={{ borderColor: 'var(--m-border)' }}>
-                    {invoice.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex items-center justify-between py-3 text-sm"
-                        style={{ borderColor: 'var(--m-border)' }}
-                      >
-                        <div>
-                          <p className="font-medium">
-                            {item.description}
-                            {item.installmentNumber && item.installmentCount
-                              ? ` (${item.installmentNumber}/${item.installmentCount})`
-                              : ''}
-                          </p>
-                          <p className="text-xs text-[var(--m-text-secondary)]">
-                            Compra em {formatDateBr(item.transactionDate)} ·{' '}
-                            {item.status === 'paid' ? 'Pago' : 'Pendente'}
-                          </p>
-                        </div>
-                        <span className="font-semibold text-[var(--app-expense)]">
-                          <MoneyValue cents={-item.amountCents} signed hidden={isPrivate} />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="m-skeleton h-10 w-1/2" />
-                <div className="m-skeleton h-20 w-full" />
-              </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       )}
 
@@ -491,6 +439,108 @@ export function CardsTab({
           </ul>
         )}
       </section>
+
+      <Modal
+        open={invoiceModalOpen && selectedCard !== null}
+        onClose={() => setInvoiceModalOpen(false)}
+        title={
+          selectedCard
+            ? `Fatura ${selectedCard.name} · ${formatMonthLabel(month)}`
+            : 'Fatura do cartão'
+        }
+      >
+        {selectedCard && invoice ? (
+          <div className="space-y-4">
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-b pb-3"
+              style={{ borderColor: 'var(--m-border)' }}
+            >
+              <div>
+                <p className="text-xs text-[var(--m-text-secondary)]">
+                  Pago: <MoneyValue cents={invoice.paidCents} hidden={isPrivate} /> · Pendente:{' '}
+                  <MoneyValue cents={invoice.pendingCents} hidden={isPrivate} />
+                </p>
+                <p className="font-brand mt-1 text-xl font-bold text-[var(--app-expense)]">
+                  <MoneyValue cents={-invoice.totalCents} signed hidden={isPrivate} />
+                </p>
+              </div>
+              {invoice.pendingCents > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handlePayInvoice()}
+                  className="m-btn-primary"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  Pagar fatura
+                </button>
+              )}
+            </div>
+
+            {selectedCard.limitCents && (
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-xs text-[var(--m-text-secondary)]">
+                  <span>Uso do limite na fatura</span>
+                  <span className="tabular-nums font-medium">
+                    {Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%
+                  </span>
+                </div>
+                <div
+                  className="h-[3px] w-full overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'var(--m-border)' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(100, Math.round((invoice.totalCents / selectedCard.limitCents) * 100))}%`,
+                      backgroundColor: 'var(--m-primary)',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {invoice.items.length === 0 ? (
+              <p className="py-4 text-center text-sm text-[var(--m-text-secondary)]">
+                Nenhuma compra alocada para esta competência.
+              </p>
+            ) : (
+              <ul
+                className="max-h-80 divide-y overflow-y-auto pr-1"
+                style={{ borderColor: 'var(--m-border)' }}
+              >
+                {invoice.items.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between py-3 text-sm"
+                    style={{ borderColor: 'var(--m-border)' }}
+                  >
+                    <div>
+                      <p className="font-medium">
+                        {item.description}
+                        {item.installmentNumber && item.installmentCount
+                          ? ` (${item.installmentNumber}/${item.installmentCount})`
+                          : ''}
+                      </p>
+                      <p className="text-xs text-[var(--m-text-secondary)]">
+                        Compra em {formatDateBr(item.transactionDate)} ·{' '}
+                        {item.status === 'paid' ? 'Pago' : 'Pendente'}
+                      </p>
+                    </div>
+                    <span className="font-semibold text-[var(--app-expense)]">
+                      <MoneyValue cents={-item.amountCents} signed hidden={isPrivate} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="m-skeleton h-10 w-1/2" />
+            <div className="m-skeleton h-24 w-full" />
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={cardModalOpen}

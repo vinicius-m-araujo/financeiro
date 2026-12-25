@@ -22,6 +22,8 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Propagação de edições em lançamentos recorrentes: editar um lançamento vinculado a uma regra recorrente (ou atualizar a própria regra em Projeção) agora atualiza a `recurring_rule` e todas as ocorrências futuras ainda `pending` a partir do mês editado (preservando meses já pagos e oferecendo opção *Aplicar alterações também aos próximos meses pendentes* no modal).
 
 ### Alterado
+- Extrato: adicionado filtro de meio de pagamento (**Todos os meios**, **Só cartões**, **Sem cartão** ou cartão específico).
+- Cartões: cards compactos clicáveis em grid que abrem um modal com a fatura detalhada, substituindo a lista lateral fixa.
 - Bot do Telegram: fluxo em etapas na mesma mensagem — pergunta **Pago / Pendente**, depois **Esse mês / Mês que vem** (quando for cartão de crédito), depois **categoria**, e ao final remove os botões e exibe um resumo da **saúde financeira** do mês.
 - Removidos os atalhos de **Caixinhas** e **Importar CSV** da barra de ações rápidas da Visão geral (com quebra de linha em `flex-wrap`) para eliminar a rolagem horizontal.
 - Substituídos todos os seletores nativos de data e mês por componentes clicáveis customizados (`DatePickerField` e `MonthPickerField`) integrados ao tema Stone Green claro/escuro e sem clipping em modais.
