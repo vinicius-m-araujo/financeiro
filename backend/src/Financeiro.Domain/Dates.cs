@@ -55,11 +55,11 @@ public static partial class Dates
         return $"{nextYear:D4}-{nextMonth:D2}";
     }
 
-    public static int CompareMonths(string a, string b)
+    public static int CompareMonths(string firstMonth, string secondMonth)
     {
-        AssertMonthKey(a);
-        AssertMonthKey(b);
-        return string.CompareOrdinal(a, b);
+        AssertMonthKey(firstMonth);
+        AssertMonthKey(secondMonth);
+        return string.CompareOrdinal(firstMonth, secondMonth);
     }
 
     public static string BuildDateInMonth(string monthKey, int dayOfMonth)
@@ -74,7 +74,7 @@ public static partial class Dates
     public static List<string> BuildMonthSequence(string startMonth, int count)
     {
         AssertMonthKey(startMonth);
-        return Enumerable.Range(0, count).Select(i => AddMonths(startMonth, i)).ToList();
+        return Enumerable.Range(0, count).Select(offset => AddMonths(startMonth, offset)).ToList();
     }
 
     public static string ShiftDays(string dateKey, int deltaDays)

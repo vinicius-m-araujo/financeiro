@@ -6,63 +6,75 @@ namespace Financeiro.Api;
 
 internal static class TransactionEndpoints
 {
-    public static void MapTransactionEndpoints(this RouteGroupBuilder api)
+    public static void MapTransactionEndpoints(this RouteGroupBuilder apiGroup)
     {
-        var txs = api.MapGroup("/transactions");
-        txs.MapGet("/", (HttpRequest req, TransactionService s, IClock clock) =>
+        var transactionsGroup = apiGroup.MapGroup("/transactions");
+
+        transactionsGroup.MapGet("/", (HttpRequest request, TransactionService transactionService, IClock clock) =>
         {
-            var month = req.Query["month"].FirstOrDefault() ?? clock.CurrentMonthKey();
-            var items = s.List(new TransactionFilter(
+            var month = request.Query["month"].FirstOrDefault() ?? clock.CurrentMonthKey();
+            var filter = new TransactionFilter(
                 month,
-                req.Query["type"].FirstOrDefault(),
-                req.Query["status"].FirstOrDefault(),
-                ParseQueryLong(req.Query["categoryId"]),
-                ParseQueryLong(req.Query["accountId"]),
-                ParseQueryLong(req.Query["creditCardId"])));
+                request.Query["type"].FirstOrDefault(),
+                request.Query["status"].FirstOrDefault(),
+                ParseQueryInt64(request.Query["categoryId"]),
+                ParseQueryInt64(request.Query["accountId"]),
+                ParseQueryInt64(request.Query["creditCardId"]));
+            var items = transactionService.List(filter);
             return Results.Ok(new { month, items });
         });
-        txs.MapPost("/", async (HttpRequest req, TransactionService s) =>
+
+        transactionsGroup.MapPost("/", async (HttpRequest request, TransactionService transactionService) =>
         {
-            var b = await ReadJsonAsync(req);
-            var created = s.Create(
-                GetStr(b, "description") ?? "",
-                GetStr(b, "type") ?? "expense",
-                GetLong(b, "amountCents") ?? 0,
-                GetStr(b, "transactionDate") ?? "",
-                GetStr(b, "status") ?? "paid",
-                GetStr(b, "competenceMonth"),
-                GetLong(b, "categoryId"),
-                GetLong(b, "accountId"),
-                GetLong(b, "creditCardId"),
+            var body = await ReadJsonAsync(request);
+            var createdTransaction = transactionService.Create(
+                GetString(body, "description") ?? "",
+                GetString(body, "type") ?? "expense",
+                GetInt64(body, "amountCents") ?? 0,
+                GetString(body, "transactionDate") ?? "",
+                GetString(body, "status") ?? "paid",
+                GetString(body, "competenceMonth"),
+                GetInt64(body, "categoryId"),
+                GetInt64(body, "accountId"),
+                GetInt64(body, "creditCardId"),
                 "manual",
-                GetStr(b, "notes"));
-            return Results.Json(created, statusCode: 201);
+                GetString(body, "notes"));
+            return Results.Json(createdTransaction, statusCode: 201);
         });
-        txs.MapPatch("/{id:long}", async (long id, HttpRequest req, TransactionService s) =>
+
+        transactionsGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, TransactionService transactionService) =>
         {
-            var b = await ReadJsonAsync(req);
+            var body = await ReadJsonAsync(request);
             var patch = new UpdateTransactionData(
-                Description: GetStr(b, "description"),
-                Type: GetStr(b, "type"),
-                AmountCents: GetLong(b, "amountCents"),
-                TransactionDate: GetStr(b, "transactionDate"),
-                CompetenceMonth: GetStr(b, "competenceMonth"),
-                Status: GetStr(b, "status"),
-                UpdateCategoryId: b.TryGetProperty("categoryId", out _),
-                CategoryId: GetLong(b, "categoryId"),
-                UpdateAccountId: b.TryGetProperty("accountId", out _),
-                AccountId: GetLong(b, "accountId"),
-                UpdateCreditCardId: b.TryGetProperty("creditCardId", out _),
-                CreditCardId: GetLong(b, "creditCardId"),
-                UpdateNotes: b.TryGetProperty("notes", out _),
-                Notes: GetStr(b, "notes"));
-            return Results.Ok(s.Update(id, patch, GetBool(b, "applyToFuture") ?? true));
+                Description: GetString(body, "description"),
+                Type: GetString(body, "type"),
+                AmountCents: GetInt64(body, "amountCents"),
+                TransactionDate: GetString(body, "transactionDate"),
+                CompetenceMonth: GetString(body, "competenceMonth"),
+                Status: GetString(body, "status"),
+                UpdateCategoryId: body.TryGetProperty("categoryId", out _),
+                CategoryId: GetInt64(body, "categoryId"),
+                UpdateAccountId: body.TryGetProperty("accountId", out _),
+                AccountId: GetInt64(body, "accountId"),
+                UpdateCreditCardId: body.TryGetProperty("creditCardId", out _),
+                CreditCardId: GetInt64(body, "creditCardId"),
+                UpdateNotes: body.TryGetProperty("notes", out _),
+                Notes: GetString(body, "notes"));
+            var applyToFuture = GetBoolean(body, "applyToFuture") ?? true;
+            return Results.Ok(transactionService.Update(id, patch, applyToFuture));
         });
-        txs.MapPatch("/{id:long}/status", async (long id, HttpRequest req, TransactionService s) =>
+
+        transactionsGroup.MapPatch("/{id:long}/status", async (long id, HttpRequest request, TransactionService transactionService) =>
         {
-            var b = await ReadJsonAsync(req);
-            return Results.Ok(s.UpdateStatus(id, GetStr(b, "status") ?? "paid"));
+            var body = await ReadJsonAsync(request);
+            var status = GetString(body, "status") ?? "paid";
+            return Results.Ok(transactionService.UpdateStatus(id, status));
         });
-        txs.MapDelete("/{id:long}", (long id, TransactionService s) => { s.Delete(id); return Results.NoContent(); });
+
+        transactionsGroup.MapDelete("/{id:long}", (long id, TransactionService transactionService) =>
+        {
+            transactionService.Delete(id);
+            return Results.NoContent();
+        });
     }
 }

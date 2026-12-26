@@ -231,10 +231,10 @@ public static partial class MessageParser
             throw new ValidationError("Não encontrei um valor na mensagem. Exemplo: \"almoço 35,90\" ou \"uber 24,50 nubank\".");
 
         var preferred =
-            candidates.FirstOrDefault(c => c.Full.Contains("R$", StringComparison.OrdinalIgnoreCase)) is var r && r.Full is not null
-                ? r
-                : candidates.LastOrDefault(c => c.Numeric.Contains(',') || c.Numeric.Contains('.')) is var d && d.Full is not null
-                    ? d
+            candidates.FirstOrDefault(candidate => candidate.Full.Contains("R$", StringComparison.OrdinalIgnoreCase)) is var currencyMatch && currencyMatch.Full is not null
+                ? currencyMatch
+                : candidates.LastOrDefault(candidate => candidate.Numeric.Contains(',') || candidate.Numeric.Contains('.')) is var decimalMatch && decimalMatch.Full is not null
+                    ? decimalMatch
                     : candidates[^1];
 
         var cents = Math.Abs(Money.ParseMoneyToCents(preferred.Numeric));
@@ -259,8 +259,8 @@ public static partial class MessageParser
     private static long? DetectCategoryId(string normalizedText, string type, IReadOnlyList<CategoryRecord> categories)
     {
         var compatible = categories
-            .Where(c => c.Type == "both" || c.Type == type)
-            .OrderByDescending(c => c.Name.Length)
+            .Where(category => category.Type == "both" || category.Type == type)
+            .OrderByDescending(category => category.Name.Length)
             .ToList();
 
         foreach (var cat in compatible)
@@ -272,9 +272,9 @@ public static partial class MessageParser
 
         foreach (var (names, keywords) in CategoryKeywords)
         {
-            if (!keywords.Any(kw => ContainsWholeTerm(normalizedText, kw))) continue;
-            var match = compatible.FirstOrDefault(c => names.Contains(Normalize(c.Name)));
-            if (match is not null) return match.Id;
+            if (!keywords.Any(keyword => ContainsWholeTerm(normalizedText, keyword))) continue;
+            var matchedCategory = compatible.FirstOrDefault(category => names.Contains(Normalize(category.Name)));
+            if (matchedCategory is not null) return matchedCategory.Id;
         }
 
         return null;

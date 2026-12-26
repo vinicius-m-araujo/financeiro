@@ -5,27 +5,35 @@ namespace Financeiro.Api;
 
 internal static class InstallmentEndpoints
 {
-    public static void MapInstallmentEndpoints(this RouteGroupBuilder api)
+    public static void MapInstallmentEndpoints(this RouteGroupBuilder apiGroup)
     {
-        var inst = api.MapGroup("/installments");
-        inst.MapGet("/", (InstallmentService s) => Results.Ok(new { items = s.ListGroups() }));
-        inst.MapPost("/", async (HttpRequest req, InstallmentService s) =>
+        var installmentsGroup = apiGroup.MapGroup("/installments");
+
+        installmentsGroup.MapGet("/", (InstallmentService installmentService) =>
+            Results.Ok(new { items = installmentService.ListGroups() }));
+
+        installmentsGroup.MapPost("/", async (HttpRequest request, InstallmentService installmentService) =>
         {
-            var b = await ReadJsonAsync(req);
-            var (group, txs) = s.CreatePurchase(
-                GetStr(b, "description") ?? "",
-                GetLong(b, "totalAmountCents") ?? 0,
-                GetInt(b, "installmentCount") ?? 1,
-                GetStr(b, "purchaseDate") ?? "",
-                GetInt(b, "paidInstallmentsCount") ?? 0,
-                GetLong(b, "creditCardId"),
-                GetLong(b, "accountId"),
-                GetLong(b, "categoryId"),
-                GetStr(b, "firstCompetenceMonth"),
+            var body = await ReadJsonAsync(request);
+            var (group, transactions) = installmentService.CreatePurchase(
+                GetString(body, "description") ?? "",
+                GetInt64(body, "totalAmountCents") ?? 0,
+                GetInt32(body, "installmentCount") ?? 1,
+                GetString(body, "purchaseDate") ?? "",
+                GetInt32(body, "paidInstallmentsCount") ?? 0,
+                GetInt64(body, "creditCardId"),
+                GetInt64(body, "accountId"),
+                GetInt64(body, "categoryId"),
+                GetString(body, "firstCompetenceMonth"),
                 "manual",
-                GetStr(b, "notes"));
-            return Results.Json(new { group, transactions = txs }, statusCode: 201);
+                GetString(body, "notes"));
+            return Results.Json(new { group, transactions }, statusCode: 201);
         });
-        inst.MapDelete("/{id:long}", (long id, InstallmentService s) => { s.DeleteGroup(id); return Results.NoContent(); });
+
+        installmentsGroup.MapDelete("/{id:long}", (long id, InstallmentService installmentService) =>
+        {
+            installmentService.DeleteGroup(id);
+            return Results.NoContent();
+        });
     }
 }

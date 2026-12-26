@@ -3,16 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Financeiro.Infrastructure;
 
-public sealed class SqliteDatabaseHealthCheck(FinanceiroDbContext db) : IDatabaseHealthCheck
+public sealed class SqliteDatabaseHealthCheck(FinanceiroDbContext dbContext) : IDatabaseHealthCheck
 {
     public bool CanConnect()
     {
         try
         {
-            using var cmd = db.Database.GetDbConnection().CreateCommand();
-            cmd.CommandText = "SELECT 1";
-            db.Database.OpenConnection();
-            return Convert.ToInt32(cmd.ExecuteScalar()) == 1;
+            using var command = dbContext.Database.GetDbConnection().CreateCommand();
+            command.CommandText = "SELECT 1";
+            dbContext.Database.OpenConnection();
+            return Convert.ToInt32(command.ExecuteScalar()) == 1;
         }
         catch
         {

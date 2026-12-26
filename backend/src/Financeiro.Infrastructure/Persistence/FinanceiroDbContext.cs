@@ -17,178 +17,178 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
     public DbSet<TelegramStateEntity> TelegramState => Set<TelegramStateEntity>();
     public DbSet<TelegramProcessedMessageEntity> TelegramProcessedMessages => Set<TelegramProcessedMessageEntity>();
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        b.Entity<CategoryEntity>(e =>
+        modelBuilder.Entity<CategoryEntity>(entity =>
         {
-            e.ToTable("categories");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.Type).HasColumnName("type");
-            e.Property(x => x.Color).HasColumnName("color");
-            e.Property(x => x.IsDefault).HasColumnName("is_default");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("categories");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.Color).HasColumnName("color");
+            entity.Property(row => row.IsDefault).HasColumnName("is_default");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<AccountEntity>(e =>
+        modelBuilder.Entity<AccountEntity>(entity =>
         {
-            e.ToTable("accounts");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.Type).HasColumnName("type");
-            e.Property(x => x.Color).HasColumnName("color");
-            e.Property(x => x.IsArchived).HasColumnName("is_archived");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("accounts");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.Color).HasColumnName("color");
+            entity.Property(row => row.IsArchived).HasColumnName("is_archived");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<CreditCardEntity>(e =>
+        modelBuilder.Entity<CreditCardEntity>(entity =>
         {
-            e.ToTable("credit_cards");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.ClosingDay).HasColumnName("closing_day");
-            e.Property(x => x.DueDay).HasColumnName("due_day");
-            e.Property(x => x.LimitCents).HasColumnName("limit_cents");
-            e.Property(x => x.Color).HasColumnName("color");
-            e.Property(x => x.IsArchived).HasColumnName("is_archived");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("credit_cards");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.ClosingDay).HasColumnName("closing_day");
+            entity.Property(row => row.DueDay).HasColumnName("due_day");
+            entity.Property(row => row.LimitCents).HasColumnName("limit_cents");
+            entity.Property(row => row.Color).HasColumnName("color");
+            entity.Property(row => row.IsArchived).HasColumnName("is_archived");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<InstallmentGroupEntity>(e =>
+        modelBuilder.Entity<InstallmentGroupEntity>(entity =>
         {
-            e.ToTable("installment_groups");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Description).HasColumnName("description");
-            e.Property(x => x.TotalAmountCents).HasColumnName("total_amount_cents");
-            e.Property(x => x.InstallmentCount).HasColumnName("installment_count");
-            e.Property(x => x.CreditCardId).HasColumnName("credit_card_id");
-            e.Property(x => x.CategoryId).HasColumnName("category_id");
-            e.Property(x => x.PurchaseDate).HasColumnName("purchase_date");
-            e.Property(x => x.FirstCompetenceMonth).HasColumnName("first_competence_month");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("installment_groups");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Description).HasColumnName("description");
+            entity.Property(row => row.TotalAmountCents).HasColumnName("total_amount_cents");
+            entity.Property(row => row.InstallmentCount).HasColumnName("installment_count");
+            entity.Property(row => row.CreditCardId).HasColumnName("credit_card_id");
+            entity.Property(row => row.CategoryId).HasColumnName("category_id");
+            entity.Property(row => row.PurchaseDate).HasColumnName("purchase_date");
+            entity.Property(row => row.FirstCompetenceMonth).HasColumnName("first_competence_month");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<RecurringRuleEntity>(e =>
+        modelBuilder.Entity<RecurringRuleEntity>(entity =>
         {
-            e.ToTable("recurring_rules");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Description).HasColumnName("description");
-            e.Property(x => x.Type).HasColumnName("type");
-            e.Property(x => x.AmountCents).HasColumnName("amount_cents");
-            e.Property(x => x.Frequency).HasColumnName("frequency");
-            e.Property(x => x.DayOfMonth).HasColumnName("day_of_month");
-            e.Property(x => x.CategoryId).HasColumnName("category_id");
-            e.Property(x => x.AccountId).HasColumnName("account_id");
-            e.Property(x => x.CreditCardId).HasColumnName("credit_card_id");
-            e.Property(x => x.StartMonth).HasColumnName("start_month");
-            e.Property(x => x.EndMonth).HasColumnName("end_month");
-            e.Property(x => x.IsActive).HasColumnName("is_active");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("recurring_rules");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Description).HasColumnName("description");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.AmountCents).HasColumnName("amount_cents");
+            entity.Property(row => row.Frequency).HasColumnName("frequency");
+            entity.Property(row => row.DayOfMonth).HasColumnName("day_of_month");
+            entity.Property(row => row.CategoryId).HasColumnName("category_id");
+            entity.Property(row => row.AccountId).HasColumnName("account_id");
+            entity.Property(row => row.CreditCardId).HasColumnName("credit_card_id");
+            entity.Property(row => row.StartMonth).HasColumnName("start_month");
+            entity.Property(row => row.EndMonth).HasColumnName("end_month");
+            entity.Property(row => row.IsActive).HasColumnName("is_active");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<RecurringSkipEntity>(e =>
+        modelBuilder.Entity<RecurringSkipEntity>(entity =>
         {
-            e.ToTable("recurring_skips");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.RecurringRuleId).HasColumnName("recurring_rule_id");
-            e.Property(x => x.CompetenceMonth).HasColumnName("competence_month");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("recurring_skips");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.RecurringRuleId).HasColumnName("recurring_rule_id");
+            entity.Property(row => row.CompetenceMonth).HasColumnName("competence_month");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<TransactionEntity>(e =>
+        modelBuilder.Entity<TransactionEntity>(entity =>
         {
-            e.ToTable("transactions");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Description).HasColumnName("description");
-            e.Property(x => x.Type).HasColumnName("type");
-            e.Property(x => x.AmountCents).HasColumnName("amount_cents");
-            e.Property(x => x.TransactionDate).HasColumnName("transaction_date");
-            e.Property(x => x.CompetenceMonth).HasColumnName("competence_month");
-            e.Property(x => x.Status).HasColumnName("status");
-            e.Property(x => x.CategoryId).HasColumnName("category_id");
-            e.Property(x => x.AccountId).HasColumnName("account_id");
-            e.Property(x => x.CreditCardId).HasColumnName("credit_card_id");
-            e.Property(x => x.InstallmentGroupId).HasColumnName("installment_group_id");
-            e.Property(x => x.InstallmentNumber).HasColumnName("installment_number");
-            e.Property(x => x.RecurringRuleId).HasColumnName("recurring_rule_id");
-            e.Property(x => x.Source).HasColumnName("source");
-            e.Property(x => x.Notes).HasColumnName("notes");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("transactions");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Description).HasColumnName("description");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.AmountCents).HasColumnName("amount_cents");
+            entity.Property(row => row.TransactionDate).HasColumnName("transaction_date");
+            entity.Property(row => row.CompetenceMonth).HasColumnName("competence_month");
+            entity.Property(row => row.Status).HasColumnName("status");
+            entity.Property(row => row.CategoryId).HasColumnName("category_id");
+            entity.Property(row => row.AccountId).HasColumnName("account_id");
+            entity.Property(row => row.CreditCardId).HasColumnName("credit_card_id");
+            entity.Property(row => row.InstallmentGroupId).HasColumnName("installment_group_id");
+            entity.Property(row => row.InstallmentNumber).HasColumnName("installment_number");
+            entity.Property(row => row.RecurringRuleId).HasColumnName("recurring_rule_id");
+            entity.Property(row => row.Source).HasColumnName("source");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<PurchasePlanEntity>(e =>
+        modelBuilder.Entity<PurchasePlanEntity>(entity =>
         {
-            e.ToTable("purchase_plans");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.EstimatedAmountCents).HasColumnName("estimated_amount_cents");
-            e.Property(x => x.InstallmentCount).HasColumnName("installment_count");
-            e.Property(x => x.CreditCardId).HasColumnName("credit_card_id");
-            e.Property(x => x.CategoryId).HasColumnName("category_id");
-            e.Property(x => x.PlannedStartMonth).HasColumnName("planned_start_month");
-            e.Property(x => x.Priority).HasColumnName("priority");
-            e.Property(x => x.IsSimulated).HasColumnName("is_simulated");
-            e.Property(x => x.Status).HasColumnName("status");
-            e.Property(x => x.Notes).HasColumnName("notes");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("purchase_plans");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.EstimatedAmountCents).HasColumnName("estimated_amount_cents");
+            entity.Property(row => row.InstallmentCount).HasColumnName("installment_count");
+            entity.Property(row => row.CreditCardId).HasColumnName("credit_card_id");
+            entity.Property(row => row.CategoryId).HasColumnName("category_id");
+            entity.Property(row => row.PlannedStartMonth).HasColumnName("planned_start_month");
+            entity.Property(row => row.Priority).HasColumnName("priority");
+            entity.Property(row => row.IsSimulated).HasColumnName("is_simulated");
+            entity.Property(row => row.Status).HasColumnName("status");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<SavingsBoxEntity>(e =>
+        modelBuilder.Entity<SavingsBoxEntity>(entity =>
         {
-            e.ToTable("savings_boxes");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.Name).HasColumnName("name");
-            e.Property(x => x.TargetAmountCents).HasColumnName("target_amount_cents");
-            e.Property(x => x.CurrentAmountCents).HasColumnName("current_amount_cents");
-            e.Property(x => x.TargetMonth).HasColumnName("target_month");
-            e.Property(x => x.Color).HasColumnName("color");
-            e.Property(x => x.Notes).HasColumnName("notes");
-            e.Property(x => x.IsArchived).HasColumnName("is_archived");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("savings_boxes");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Name).HasColumnName("name");
+            entity.Property(row => row.TargetAmountCents).HasColumnName("target_amount_cents");
+            entity.Property(row => row.CurrentAmountCents).HasColumnName("current_amount_cents");
+            entity.Property(row => row.TargetMonth).HasColumnName("target_month");
+            entity.Property(row => row.Color).HasColumnName("color");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.IsArchived).HasColumnName("is_archived");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<SavingsBoxMovementEntity>(e =>
+        modelBuilder.Entity<SavingsBoxMovementEntity>(entity =>
         {
-            e.ToTable("savings_box_movements");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.BoxId).HasColumnName("box_id");
-            e.Property(x => x.Type).HasColumnName("type");
-            e.Property(x => x.AmountCents).HasColumnName("amount_cents");
-            e.Property(x => x.MovementDate).HasColumnName("movement_date");
-            e.Property(x => x.Notes).HasColumnName("notes");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("savings_box_movements");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.BoxId).HasColumnName("box_id");
+            entity.Property(row => row.Type).HasColumnName("type");
+            entity.Property(row => row.AmountCents).HasColumnName("amount_cents");
+            entity.Property(row => row.MovementDate).HasColumnName("movement_date");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
 
-        b.Entity<TelegramStateEntity>(e =>
+        modelBuilder.Entity<TelegramStateEntity>(entity =>
         {
-            e.ToTable("telegram_state");
-            e.HasKey(x => x.Key);
-            e.Property(x => x.Key).HasColumnName("key");
-            e.Property(x => x.Value).HasColumnName("value");
-            e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
+            entity.ToTable("telegram_state");
+            entity.HasKey(row => row.Key);
+            entity.Property(row => row.Key).HasColumnName("key");
+            entity.Property(row => row.Value).HasColumnName("value");
+            entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
         });
 
-        b.Entity<TelegramProcessedMessageEntity>(e =>
+        modelBuilder.Entity<TelegramProcessedMessageEntity>(entity =>
         {
-            e.ToTable("telegram_processed_messages");
-            e.HasKey(x => x.Id);
-            e.Property(x => x.Id).HasColumnName("id");
-            e.Property(x => x.ChatId).HasColumnName("chat_id");
-            e.Property(x => x.MessageId).HasColumnName("message_id");
-            e.Property(x => x.UpdateId).HasColumnName("update_id");
-            e.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.ToTable("telegram_processed_messages");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.ChatId).HasColumnName("chat_id");
+            entity.Property(row => row.MessageId).HasColumnName("message_id");
+            entity.Property(row => row.UpdateId).HasColumnName("update_id");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
         });
     }
 
-    public static void InitializeDatabase(FinanceiroDbContext db) => DatabaseInitializer.Initialize(db);
+    public static void InitializeDatabase(FinanceiroDbContext dbContext) => DatabaseInitializer.Initialize(dbContext);
 }

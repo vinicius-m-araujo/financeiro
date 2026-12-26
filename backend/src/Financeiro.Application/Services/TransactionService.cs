@@ -3,19 +3,19 @@ using Financeiro.Domain;
 namespace Financeiro.Application;
 
 public sealed class TransactionService(
-    ITransactionRepository repo,
+    ITransactionRepository transactionRepository,
     ICategoryReader categoryReader,
     IAccountReader accountReader,
-    ICreditCardReader? cardReader = null,
+    ICreditCardReader? creditCardReader = null,
     IRecurrenceMaterializer? recurrenceMaterializer = null,
-    IRecurrenceSkipRecorder? skipRecorder = null,
-    IRecurrenceRuleUpdater? ruleUpdater = null)
+    IRecurrenceSkipRecorder? recurrenceSkipRecorder = null,
+    IRecurrenceRuleUpdater? recurrenceRuleUpdater = null)
 {
     public List<TransactionRecord> List(TransactionFilter filter)
     {
         Dates.AssertMonthKey(filter.Month, "month");
         recurrenceMaterializer?.EnsureMonthMaterialized(filter.Month);
-        return repo.ListByFilter(filter);
+        return transactionRepository.ListByFilter(filter);
     }
 
     public TransactionRecord Create(
@@ -31,27 +31,27 @@ public sealed class TransactionService(
         string source = "manual",
         string? notes = null)
     {
-        var trimmed = description.Trim();
-        if (string.IsNullOrEmpty(trimmed)) throw new ValidationError("A descrição do lançamento é obrigatória.");
+        var trimmedDescription = description.Trim();
+        if (string.IsNullOrEmpty(trimmedDescription)) throw new ValidationError("A descrição do lançamento é obrigatória.");
         Money.AssertPositiveCents(amountCents, "amountCents");
         Dates.AssertDateKey(transactionDate, "transactionDate");
 
         ReferenceValidator.EnsureCategoryExists(categoryReader, categoryId);
         ReferenceValidator.EnsureAccountExists(accountReader, accountId);
-        var card = ReferenceValidator.EnsureCreditCardExists(cardReader, creditCardId);
+        var creditCard = ReferenceValidator.EnsureCreditCardExists(creditCardReader, creditCardId);
 
-        var resolvedMonth = !string.IsNullOrWhiteSpace(competenceMonth)
+        var resolvedCompetenceMonth = !string.IsNullOrWhiteSpace(competenceMonth)
             ? Dates.AssertMonthKey(competenceMonth, "competenceMonth")
-            : card is not null
-                ? CreditCardLogic.CalculateInvoiceMonth(transactionDate, card.ClosingDay)
+            : creditCard is not null
+                ? CreditCardLogic.CalculateInvoiceMonth(transactionDate, creditCard.ClosingDay)
                 : Dates.MonthKeyFromDate(transactionDate);
 
-        return repo.Create(new CreateTransactionData(
-            Description: trimmed,
+        return transactionRepository.Create(new CreateTransactionData(
+            Description: trimmedDescription,
             Type: type,
             AmountCents: amountCents,
             TransactionDate: transactionDate,
-            CompetenceMonth: resolvedMonth,
+            CompetenceMonth: resolvedCompetenceMonth,
             Status: status,
             CategoryId: categoryId,
             AccountId: accountId,
@@ -62,7 +62,7 @@ public sealed class TransactionService(
 
     public TransactionRecord Update(long id, UpdateTransactionData patch, bool applyToFuture = true)
     {
-        var existing = repo.FindById(id) ?? throw new NotFoundError("Lançamento não encontrado.");
+        var existingTransaction = transactionRepository.FindById(id) ?? throw new NotFoundError("Lançamento não encontrado.");
         if (patch.Description is not null && string.IsNullOrWhiteSpace(patch.Description))
             throw new ValidationError("A descrição não pode ser vazia.");
         if (patch.AmountCents.HasValue) Money.AssertPositiveCents(patch.AmountCents.Value, "amountCents");
@@ -71,46 +71,46 @@ public sealed class TransactionService(
 
         if (patch.UpdateCategoryId) ReferenceValidator.EnsureCategoryExists(categoryReader, patch.CategoryId);
         if (patch.UpdateAccountId) ReferenceValidator.EnsureAccountExists(accountReader, patch.AccountId);
-        if (patch.UpdateCreditCardId) ReferenceValidator.EnsureCreditCardExists(cardReader, patch.CreditCardId);
+        if (patch.UpdateCreditCardId) ReferenceValidator.EnsureCreditCardExists(creditCardReader, patch.CreditCardId);
 
-        var cleanPatch = patch with
+        var sanitizedPatch = patch with
         {
             Description = patch.Description?.Trim(),
             Notes = patch.UpdateNotes ? (string.IsNullOrWhiteSpace(patch.Notes) ? null : patch.Notes.Trim()) : null
         };
 
-        var updated = repo.Update(id, cleanPatch) ?? throw new NotFoundError("Lançamento não encontrado.");
+        var updatedTransaction = transactionRepository.Update(id, sanitizedPatch) ?? throw new NotFoundError("Lançamento não encontrado.");
 
-        if (existing.RecurringRuleId.HasValue && applyToFuture)
-            PropagateToRecurringRule(existing.RecurringRuleId.Value, existing.CompetenceMonth, cleanPatch);
+        if (existingTransaction.RecurringRuleId.HasValue && applyToFuture)
+            PropagateToRecurringRule(existingTransaction.RecurringRuleId.Value, existingTransaction.CompetenceMonth, sanitizedPatch);
 
-        return updated;
+        return updatedTransaction;
     }
 
     public TransactionRecord UpdateStatus(long id, string status) =>
-        repo.UpdateStatus(id, status) ?? throw new NotFoundError("Lançamento não encontrado.");
+        transactionRepository.UpdateStatus(id, status) ?? throw new NotFoundError("Lançamento não encontrado.");
 
     public void Delete(long id)
     {
-        var existing = repo.FindById(id) ?? throw new NotFoundError("Lançamento não encontrado.");
-        if (existing.RecurringRuleId.HasValue)
-            skipRecorder?.MarkSkipped(existing.RecurringRuleId.Value, existing.CompetenceMonth);
-        repo.Delete(id);
+        var existingTransaction = transactionRepository.FindById(id) ?? throw new NotFoundError("Lançamento não encontrado.");
+        if (existingTransaction.RecurringRuleId.HasValue)
+            recurrenceSkipRecorder?.MarkSkipped(existingTransaction.RecurringRuleId.Value, existingTransaction.CompetenceMonth);
+        transactionRepository.Delete(id);
     }
 
-    private void PropagateToRecurringRule(long ruleId, string fromMonth, UpdateTransactionData cleanPatch)
+    private void PropagateToRecurringRule(long ruleId, string fromMonth, UpdateTransactionData sanitizedPatch)
     {
         var rulePatch = new RecurringRulePatch(
-            Description: cleanPatch.Description,
-            Type: cleanPatch.Type,
-            AmountCents: cleanPatch.AmountCents,
-            DayOfMonth: cleanPatch.TransactionDate is not null ? int.Parse(cleanPatch.TransactionDate.Substring(8, 2)) : null,
-            UpdateCategoryId: cleanPatch.UpdateCategoryId,
-            CategoryId: cleanPatch.CategoryId,
-            UpdateAccountId: cleanPatch.UpdateAccountId,
-            AccountId: cleanPatch.AccountId,
-            UpdateCreditCardId: cleanPatch.UpdateCreditCardId,
-            CreditCardId: cleanPatch.CreditCardId);
+            Description: sanitizedPatch.Description,
+            Type: sanitizedPatch.Type,
+            AmountCents: sanitizedPatch.AmountCents,
+            DayOfMonth: sanitizedPatch.TransactionDate is not null ? int.Parse(sanitizedPatch.TransactionDate.Substring(8, 2)) : null,
+            UpdateCategoryId: sanitizedPatch.UpdateCategoryId,
+            CategoryId: sanitizedPatch.CategoryId,
+            UpdateAccountId: sanitizedPatch.UpdateAccountId,
+            AccountId: sanitizedPatch.AccountId,
+            UpdateCreditCardId: sanitizedPatch.UpdateCreditCardId,
+            CreditCardId: sanitizedPatch.CreditCardId);
 
         var hasChanges = rulePatch.Description is not null
             || rulePatch.Type is not null
@@ -122,7 +122,7 @@ public sealed class TransactionService(
 
         if (!hasChanges) return;
 
-        ruleUpdater?.Update(ruleId, rulePatch);
-        repo.UpdatePendingByRecurringRule(ruleId, fromMonth, rulePatch);
+        recurrenceRuleUpdater?.Update(ruleId, rulePatch);
+        transactionRepository.UpdatePendingByRecurringRule(ruleId, fromMonth, rulePatch);
     }
 }

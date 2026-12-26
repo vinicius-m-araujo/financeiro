@@ -4,21 +4,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Financeiro.Infrastructure;
 
-public sealed class SqliteInstallmentRepository(FinanceiroDbContext db) : IInstallmentRepository
+public sealed class SqliteInstallmentRepository(FinanceiroDbContext dbContext) : IInstallmentRepository
 {
-    private static InstallmentGroupRecord Map(InstallmentGroupEntity e) =>
-        new(e.Id, e.Description, e.TotalAmountCents, e.InstallmentCount, e.CreditCardId, e.CategoryId, e.PurchaseDate, e.FirstCompetenceMonth, e.CreatedAt);
+    private static InstallmentGroupRecord MapToRecord(InstallmentGroupEntity entity) =>
+        new(entity.Id, entity.Description, entity.TotalAmountCents, entity.InstallmentCount, entity.CreditCardId, entity.CategoryId, entity.PurchaseDate, entity.FirstCompetenceMonth, entity.CreatedAt);
 
     public List<InstallmentGroupRecord> ListGroups() =>
-        db.InstallmentGroups.AsNoTracking().OrderByDescending(g => g.Id).ToList().Select(Map).ToList();
+        dbContext.InstallmentGroups.AsNoTracking()
+            .OrderByDescending(group => group.Id)
+            .ToList()
+            .Select(MapToRecord)
+            .ToList();
 
     public (InstallmentGroupRecord Group, List<TransactionRecord> Transactions) CreateGroupWithTransactions(
-        string description, long totalAmountCents, int installmentCount, long? creditCardId, long? categoryId,
-        string purchaseDate, string firstCompetenceMonth, IReadOnlyList<CreateTransactionData> transactionDrafts)
+        string description,
+        long totalAmountCents,
+        int installmentCount,
+        long? creditCardId,
+        long? categoryId,
+        string purchaseDate,
+        string firstCompetenceMonth,
+        IReadOnlyList<CreateTransactionData> transactionDrafts)
     {
-        using var tx = db.Database.BeginTransaction();
-        var now = DateTimeOffset.UtcNow.ToString("O");
-        var group = new InstallmentGroupEntity
+        using var dbTransaction = dbContext.Database.BeginTransaction();
+        var createdAt = DateTimeOffset.UtcNow.ToString("O");
+        var groupEntity = new InstallmentGroupEntity
         {
             Description = description,
             TotalAmountCents = totalAmountCents,
@@ -27,42 +37,46 @@ public sealed class SqliteInstallmentRepository(FinanceiroDbContext db) : IInsta
             CategoryId = categoryId,
             PurchaseDate = purchaseDate,
             FirstCompetenceMonth = firstCompetenceMonth,
-            CreatedAt = now
+            CreatedAt = createdAt
         };
-        db.InstallmentGroups.Add(group);
-        db.SaveChanges();
+        dbContext.InstallmentGroups.Add(groupEntity);
+        dbContext.SaveChanges();
 
-        var entities = transactionDrafts.Select(d => new TransactionEntity
+        var transactionEntities = transactionDrafts.Select(draft => new TransactionEntity
         {
-            Description = d.Description,
-            Type = d.Type,
-            AmountCents = d.AmountCents,
-            TransactionDate = d.TransactionDate,
-            CompetenceMonth = d.CompetenceMonth,
-            Status = d.Status,
-            CategoryId = d.CategoryId,
-            AccountId = d.AccountId,
-            CreditCardId = d.CreditCardId,
-            InstallmentGroupId = group.Id,
-            InstallmentNumber = d.InstallmentNumber,
-            Source = d.Source,
-            Notes = d.Notes,
-            CreatedAt = now
+            Description = draft.Description,
+            Type = draft.Type,
+            AmountCents = draft.AmountCents,
+            TransactionDate = draft.TransactionDate,
+            CompetenceMonth = draft.CompetenceMonth,
+            Status = draft.Status,
+            CategoryId = draft.CategoryId,
+            AccountId = draft.AccountId,
+            CreditCardId = draft.CreditCardId,
+            InstallmentGroupId = groupEntity.Id,
+            InstallmentNumber = draft.InstallmentNumber,
+            Source = draft.Source,
+            Notes = draft.Notes,
+            CreatedAt = createdAt
         }).ToList();
-        db.Transactions.AddRange(entities);
-        db.SaveChanges();
-        tx.Commit();
 
-        var counts = new Dictionary<long, int> { [group.Id] = group.InstallmentCount };
-        return (Map(group), entities.Select(e => SqliteTransactionRepository.Map(e, counts)).ToList());
+        dbContext.Transactions.AddRange(transactionEntities);
+        dbContext.SaveChanges();
+        dbTransaction.Commit();
+
+        var installmentCountsByGroupId = new Dictionary<long, int> { [groupEntity.Id] = groupEntity.InstallmentCount };
+        var mappedTransactions = transactionEntities
+            .Select(entity => SqliteTransactionRepository.MapToRecord(entity, installmentCountsByGroupId))
+            .ToList();
+        return (MapToRecord(groupEntity), mappedTransactions);
     }
 
     public bool DeleteGroup(long id)
     {
-        var e = db.InstallmentGroups.FirstOrDefault(g => g.Id == id);
-        if (e is null) return false;
-        db.InstallmentGroups.Remove(e);
-        db.SaveChanges();
+        var groupEntity = dbContext.InstallmentGroups.FirstOrDefault(group => group.Id == id);
+        if (groupEntity is null) return false;
+        dbContext.InstallmentGroups.Remove(groupEntity);
+        dbContext.SaveChanges();
         return true;
     }
 }

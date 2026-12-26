@@ -10,9 +10,9 @@ Directory.CreateDirectory(Path.GetDirectoryName(appEnv.DatabasePath)!);
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls($"http://0.0.0.0:{appEnv.Port}");
 
-builder.Services.ConfigureHttpJsonOptions(o =>
+builder.Services.ConfigureHttpJsonOptions(jsonOptions =>
 {
-    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    jsonOptions.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
 });
 
 builder.Services.AddSingleton(appEnv);
@@ -31,8 +31,8 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<FinanceiroDbContext>();
-    DatabaseInitializer.Initialize(db);
+    var dbContext = scope.ServiceProvider.GetRequiredService<FinanceiroDbContext>();
+    DatabaseInitializer.Initialize(dbContext);
 }
 
 app.UseMiddleware<DomainErrorMiddleware>();
@@ -40,20 +40,20 @@ app.MapFinanceiroEndpoints();
 
 if (Directory.Exists(appEnv.ClientDistPath))
 {
-    var provider = new PhysicalFileProvider(appEnv.ClientDistPath);
-    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = provider });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = provider });
-    app.MapFallback(async ctx =>
+    var staticFileProvider = new PhysicalFileProvider(appEnv.ClientDistPath);
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = staticFileProvider });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = staticFileProvider });
+    app.MapFallback(async httpContext =>
     {
-        if (ctx.Request.Path.StartsWithSegments("/api"))
+        if (httpContext.Request.Path.StartsWithSegments("/api"))
         {
-            ctx.Response.StatusCode = 404;
-            await ctx.Response.WriteAsJsonAsync(new { error = "Rota não encontrada" });
+            httpContext.Response.StatusCode = 404;
+            await httpContext.Response.WriteAsJsonAsync(new { error = "Rota não encontrada" });
             return;
         }
         var indexPath = Path.Combine(appEnv.ClientDistPath, "index.html");
-        ctx.Response.ContentType = "text/html; charset=utf-8";
-        await ctx.Response.SendFileAsync(indexPath);
+        httpContext.Response.ContentType = "text/html; charset=utf-8";
+        await httpContext.Response.SendFileAsync(indexPath);
     });
 }
 
@@ -64,13 +64,13 @@ if (appEnv.AutoBackupOnShutdown)
         try
         {
             using var scope = app.Services.CreateScope();
-            var io = scope.ServiceProvider.GetRequiredService<ImportExportService>();
-            var backup = io.CreateBackupAsync("shutdown").GetAwaiter().GetResult();
+            var importExportService = scope.ServiceProvider.GetRequiredService<ImportExportService>();
+            var backup = importExportService.CreateBackupAsync("shutdown").GetAwaiter().GetResult();
             Console.WriteLine($"Backup automático salvo: {backup.Filename} ({backup.SizeBytes} bytes)");
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            Console.Error.WriteLine($"Erro ao gerar backup automático no encerramento: {ex.Message}");
+            Console.Error.WriteLine($"Erro ao gerar backup automático no encerramento: {exception.Message}");
         }
     });
 }

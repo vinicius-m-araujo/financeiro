@@ -15,24 +15,24 @@ public sealed record ImportCsvCommitRow(
 
 public sealed class ImportExportService(
     IReadOnlyList<ICsvStatementParser> parsers,
-    ITransactionRepository txRepo,
+    ITransactionRepository transactionRepository,
     ICategoryReader categoryReader,
     IAccountReader accountReader,
-    ICreditCardReader cardReader,
+    ICreditCardReader creditCardReader,
     IBackupStorage backupStorage,
     BackupOptions options)
 {
-    private long _lastSnapshotMs;
+    private long _lastSnapshotTimestampMs;
 
     private ICsvStatementParser ResolveParser(string? parserId)
     {
         if (string.IsNullOrWhiteSpace(parserId)) return parsers[0];
-        return parsers.FirstOrDefault(p => p.Id == parserId)
+        return parsers.FirstOrDefault(parser => parser.Id == parserId)
             ?? throw new ValidationError($"Parser CSV não encontrado: {parserId}.");
     }
 
-    public CsvParseResult PreviewCsv(string csvText, string? parserId = null, CsvColumnMapping? mapping = null) =>
-        ResolveParser(parserId).Parse(csvText, mapping);
+    public CsvParseResult PreviewCsv(string csvText, string? parserId = null, CsvColumnMapping? columnMapping = null) =>
+        ResolveParser(parserId).Parse(csvText, columnMapping);
 
     public List<TransactionRecord> CommitCsv(
         IReadOnlyList<ImportCsvCommitRow> rows,
@@ -42,21 +42,21 @@ public sealed class ImportExportService(
     {
         if (rows.Count == 0) throw new ValidationError("Nenhuma linha selecionada para importação.");
 
-        var cards = cardReader.List().ToDictionary(c => c.Id);
-        if (defaultCreditCardId.HasValue && !cards.ContainsKey(defaultCreditCardId.Value))
+        var creditCardsById = creditCardReader.List().ToDictionary(card => card.Id);
+        if (defaultCreditCardId.HasValue && !creditCardsById.ContainsKey(defaultCreditCardId.Value))
             throw new NotFoundError("Cartão padrão não encontrado.");
         ReferenceValidator.EnsureAccountExists(accountReader, defaultAccountId, "Conta padrão não encontrada.");
         ReferenceValidator.EnsureCategoryExists(categoryReader, defaultCategoryId, "Categoria padrão não encontrada.");
 
-        var drafts = rows.Select(row =>
+        var transactionDrafts = rows.Select(row =>
         {
             Dates.AssertDateKey(row.TransactionDate, "transactionDate");
             Money.AssertPositiveCents(row.AmountCents, "amountCents");
-            var cardId = row.CreditCardId ?? defaultCreditCardId;
+            var creditCardId = row.CreditCardId ?? defaultCreditCardId;
             var competenceMonth = !string.IsNullOrWhiteSpace(row.CompetenceMonth)
                 ? Dates.AssertMonthKey(row.CompetenceMonth, "competenceMonth")
-                : cardId.HasValue && cards.TryGetValue(cardId.Value, out var card)
-                    ? CreditCardLogic.CalculateInvoiceMonth(row.TransactionDate, card.ClosingDay)
+                : creditCardId.HasValue && creditCardsById.TryGetValue(creditCardId.Value, out var creditCard)
+                    ? CreditCardLogic.CalculateInvoiceMonth(row.TransactionDate, creditCard.ClosingDay)
                     : Dates.MonthKeyFromDate(row.TransactionDate);
 
             return new CreateTransactionData(
@@ -68,34 +68,34 @@ public sealed class ImportExportService(
                 Status: row.Status ?? "paid",
                 CategoryId: row.CategoryId ?? defaultCategoryId,
                 AccountId: row.AccountId ?? defaultAccountId,
-                CreditCardId: cardId,
+                CreditCardId: creditCardId,
                 Source: "csv");
         }).ToList();
 
-        return txRepo.CreateMany(drafts);
+        return transactionRepository.CreateMany(transactionDrafts);
     }
 
     public string ExportMonthCsv(string month)
     {
         Dates.AssertMonthKey(month, "month");
-        var items = txRepo.ListByFilter(new TransactionFilter(month));
-        var cats = categoryReader.List();
-        return CsvSerializer.SerializeTransactions(items, cats);
+        var transactions = transactionRepository.ListByFilter(new TransactionFilter(month));
+        var categories = categoryReader.List();
+        return CsvSerializer.SerializeTransactions(transactions, categories);
     }
 
     public string GetCsvTemplate() => CsvSerializer.GenerateTemplate();
 
-    public Task<BackupFileInfo> CreateBackupAsync(string prefix, CancellationToken ct = default) =>
-        backupStorage.CreateBackupAsync(prefix, ct);
+    public Task<BackupFileInfo> CreateBackupAsync(string prefix, CancellationToken cancellationToken = default) =>
+        backupStorage.CreateBackupAsync(prefix, cancellationToken);
 
-    public async Task<(bool Created, BackupFileInfo? Backup)> CreateSnapshotAsync(bool force = false, CancellationToken ct = default)
+    public async Task<(bool Created, BackupFileInfo? Backup)> CreateSnapshotAsync(bool force = false, CancellationToken cancellationToken = default)
     {
-        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        if (!force && options.SnapshotCooldownMs > 0 && nowMs - _lastSnapshotMs < options.SnapshotCooldownMs)
+        var currentTimestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!force && options.SnapshotCooldownMs > 0 && currentTimestampMs - _lastSnapshotTimestampMs < options.SnapshotCooldownMs)
             return (false, null);
 
-        var backup = await backupStorage.CreateBackupAsync("snapshot", ct);
-        _lastSnapshotMs = nowMs;
+        var backup = await backupStorage.CreateBackupAsync("snapshot", cancellationToken);
+        _lastSnapshotTimestampMs = currentTimestampMs;
         return (true, backup);
     }
 
@@ -103,6 +103,6 @@ public sealed class ImportExportService(
 
     public string ResolveBackupPath(string filename) => backupStorage.ResolveBackupPath(filename);
 
-    public Task<byte[]> ReadBackupBytesAsync(string filename, CancellationToken ct = default) =>
-        backupStorage.ReadBackupBytesAsync(filename, ct);
+    public Task<byte[]> ReadBackupBytesAsync(string filename, CancellationToken cancellationToken = default) =>
+        backupStorage.ReadBackupBytesAsync(filename, cancellationToken);
 }

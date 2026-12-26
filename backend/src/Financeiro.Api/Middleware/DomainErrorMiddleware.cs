@@ -4,22 +4,22 @@ namespace Financeiro.Api;
 
 public sealed class DomainErrorMiddleware(RequestDelegate next, ILogger<DomainErrorMiddleware> logger)
 {
-    public async Task InvokeAsync(HttpContext ctx)
+    public async Task InvokeAsync(HttpContext httpContext)
     {
         try
         {
-            await next(ctx);
+            await next(httpContext);
         }
-        catch (DomainError ex)
+        catch (DomainError domainError)
         {
-            ctx.Response.StatusCode = ex.StatusCode;
-            await ctx.Response.WriteAsJsonAsync(new { error = ex.Message, code = ex.Code });
+            httpContext.Response.StatusCode = domainError.StatusCode;
+            await httpContext.Response.WriteAsJsonAsync(new { error = domainError.Message, code = domainError.Code });
         }
-        catch (Exception ex)
+        catch (Exception exception)
         {
-            logger.LogError(ex, "Erro inesperado na API");
-            ctx.Response.StatusCode = 500;
-            await ctx.Response.WriteAsJsonAsync(new { error = "Erro interno no servidor." });
+            logger.LogError(exception, "Erro inesperado na API");
+            httpContext.Response.StatusCode = 500;
+            await httpContext.Response.WriteAsJsonAsync(new { error = "Erro interno no servidor." });
         }
     }
 }

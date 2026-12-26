@@ -8,27 +8,27 @@ public sealed class LocalBackupStorage(
     IClock clock,
     BackupOptions options) : IBackupStorage
 {
-    public async Task<BackupFileInfo> CreateBackupAsync(string prefix, CancellationToken ct = default)
+    public async Task<BackupFileInfo> CreateBackupAsync(string prefix, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(options.BackupDir);
-        var stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
-        var filename = $"financeiro-{prefix}-{stamp}.db";
+        var timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+        var filename = $"financeiro-{prefix}-{timestamp}.db";
         var fullPath = Path.Combine(options.BackupDir, filename);
 
-        await backupProvider.BackupToFileAsync(fullPath, ct);
+        await backupProvider.BackupToFileAsync(fullPath, cancellationToken);
         PruneOldBackups();
 
-        var info = new FileInfo(fullPath);
-        return new BackupFileInfo(filename, info.Length, clock.NowIso());
+        var fileInfo = new FileInfo(fullPath);
+        return new BackupFileInfo(filename, fileInfo.Length, clock.NowIso());
     }
 
     public List<BackupFileInfo> ListBackups()
     {
         if (!Directory.Exists(options.BackupDir)) return [];
         return Directory.GetFiles(options.BackupDir, "*.db")
-            .Select(p => new FileInfo(p))
-            .OrderByDescending(f => f.LastWriteTimeUtc)
-            .Select(f => new BackupFileInfo(f.Name, f.Length, f.LastWriteTimeUtc.ToString("O")))
+            .Select(filePath => new FileInfo(filePath))
+            .OrderByDescending(fileInfo => fileInfo.LastWriteTimeUtc)
+            .Select(fileInfo => new BackupFileInfo(fileInfo.Name, fileInfo.Length, fileInfo.LastWriteTimeUtc.ToString("O")))
             .ToList();
     }
 
@@ -41,19 +41,19 @@ public sealed class LocalBackupStorage(
         return fullPath;
     }
 
-    public Task<byte[]> ReadBackupBytesAsync(string filename, CancellationToken ct = default) =>
-        File.ReadAllBytesAsync(ResolveBackupPath(filename), ct);
+    public Task<byte[]> ReadBackupBytesAsync(string filename, CancellationToken cancellationToken = default) =>
+        File.ReadAllBytesAsync(ResolveBackupPath(filename), cancellationToken);
 
     private void PruneOldBackups()
     {
-        var files = Directory.GetFiles(options.BackupDir, "*.db")
-            .Select(p => new FileInfo(p))
-            .OrderByDescending(f => f.LastWriteTimeUtc)
+        var backupFiles = Directory.GetFiles(options.BackupDir, "*.db")
+            .Select(filePath => new FileInfo(filePath))
+            .OrderByDescending(fileInfo => fileInfo.LastWriteTimeUtc)
             .ToList();
 
-        foreach (var file in files.Skip(Math.Max(1, options.RetentionCount)))
+        foreach (var oldFile in backupFiles.Skip(Math.Max(1, options.RetentionCount)))
         {
-            try { file.Delete(); } catch { /* ignore */ }
+            try { oldFile.Delete(); } catch { /* ignore */ }
         }
     }
 }

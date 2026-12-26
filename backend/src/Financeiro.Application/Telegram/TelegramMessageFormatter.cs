@@ -41,7 +41,7 @@ public static class TelegramMessageFormatter
 
     public static string BuildHealthSummaryText(string month, MonthlySummary summary)
     {
-        var health = summary.ProjectedBalanceCents < 0
+        var healthMessage = summary.ProjectedBalanceCents < 0
             ? "🔴 Alerta: projeção do mês está no negativo."
             : summary.ProjectedIncomeCents > 0 && (double)summary.ProjectedBalanceCents / summary.ProjectedIncomeCents >= 0.2
                 ? "🟢 Saudável: boa folga projetada no mês."
@@ -49,7 +49,7 @@ public static class TelegramMessageFormatter
 
         return string.Join('\n',
             $"🩺 Saúde financeira ({month})",
-            health,
+            healthMessage,
             $"• Sobra realizada: {Money.FormatCentsBrl(summary.RealizedBalanceCents)}",
             $"• Sobra projetada: {Money.FormatCentsBrl(summary.ProjectedBalanceCents)}",
             $"• Saídas projetadas: {Money.FormatCentsBrl(summary.ProjectedExpenseCents)}",
@@ -58,19 +58,19 @@ public static class TelegramMessageFormatter
     }
 
     public static string BuildTransactionMessage(
-        TransactionRecord tx,
+        TransactionRecord transaction,
         IReadOnlyList<CategoryRecord> categories,
-        string? cardName,
+        string? creditCardName,
         string? accountName,
         string step)
     {
-        var catName = categories.FirstOrDefault(c => c.Id == tx.CategoryId)?.Name ?? "Sem categoria";
-        var label = tx.Type == "income" ? "Entrada lançada" : "Despesa lançada";
-        var statusLabel = tx.Status == "paid" ? "Pago" : "Pendente";
+        var categoryName = categories.FirstOrDefault(category => category.Id == transaction.CategoryId)?.Name ?? "Sem categoria";
+        var transactionLabel = transaction.Type == "income" ? "Entrada lançada" : "Despesa lançada";
+        var statusLabel = transaction.Status == "paid" ? "Pago" : "Pendente";
 
         string? prompt = step switch
         {
-            "status" => tx.Type == "expense" ? "Foi pago ou não?" : "Já foi recebido?",
+            "status" => transaction.Type == "expense" ? "Foi pago ou não?" : "Já foi recebido?",
             "month" => "Em qual fatura entra (esse mês ou mês que vem)?",
             "category" => "Agora escolha a categoria:",
             _ => null
@@ -78,12 +78,12 @@ public static class TelegramMessageFormatter
 
         var lines = new List<string?>
         {
-            $"✅ {label}",
-            $"• Descrição: {tx.Description}",
-            $"• Valor: {Money.FormatCentsBrl(tx.AmountCents)}",
-            $"• Categoria: {catName}",
-            cardName is not null ? $"• Cartão: {cardName}" : accountName is not null ? $"• Conta: {accountName}" : null,
-            $"• Data: {FormatDateBr(tx.TransactionDate)} (comp. {tx.CompetenceMonth})",
+            $"✅ {transactionLabel}",
+            $"• Descrição: {transaction.Description}",
+            $"• Valor: {Money.FormatCentsBrl(transaction.AmountCents)}",
+            $"• Categoria: {categoryName}",
+            creditCardName is not null ? $"• Cartão: {creditCardName}" : accountName is not null ? $"• Conta: {accountName}" : null,
+            $"• Data: {FormatDateBr(transaction.TransactionDate)} (comp. {transaction.CompetenceMonth})",
             $"• Status: {statusLabel}"
         };
 
@@ -92,42 +92,47 @@ public static class TelegramMessageFormatter
             lines.Add("");
             lines.Add(prompt);
         }
-        return string.Join('\n', lines.Where(l => l is not null));
+        return string.Join('\n', lines.Where(line => line is not null));
     }
 
-    public static TelegramInlineKeyboard BuildStatusKeyboard(TransactionRecord tx) => new([
+    public static TelegramInlineKeyboard BuildStatusKeyboard(TransactionRecord transaction) => new([
         [
-            new TelegramInlineButton("✅ Pago", $"status:tx:{tx.Id}:paid"),
-            new TelegramInlineButton("⏳ Pendente", $"status:tx:{tx.Id}:pending")
+            new TelegramInlineButton("✅ Pago", $"status:tx:{transaction.Id}:paid"),
+            new TelegramInlineButton("⏳ Pendente", $"status:tx:{transaction.Id}:pending")
         ],
-        [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]
+        [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{transaction.Id}")]
     ]);
 
-    public static TelegramInlineKeyboard BuildMonthKeyboard(TransactionRecord tx)
+    public static TelegramInlineKeyboard BuildMonthKeyboard(TransactionRecord transaction)
     {
-        var thisMonth = Dates.MonthKeyFromDate(tx.TransactionDate);
-        var nextMonth = Dates.AddMonths(thisMonth, 1);
+        var currentMonth = Dates.MonthKeyFromDate(transaction.TransactionDate);
+        var nextMonth = Dates.AddMonths(currentMonth, 1);
         return new([
             [
-                new TelegramInlineButton($"{(tx.CompetenceMonth == thisMonth ? "✓ " : "")}📅 Esse mês ({thisMonth})", $"month:tx:{tx.Id}:{thisMonth}"),
-                new TelegramInlineButton($"{(tx.CompetenceMonth == nextMonth ? "✓ " : "")}➡️ Mês que vem ({nextMonth})", $"month:tx:{tx.Id}:{nextMonth}")
+                new TelegramInlineButton($"{(transaction.CompetenceMonth == currentMonth ? "✓ " : "")}📅 Esse mês ({currentMonth})", $"month:tx:{transaction.Id}:{currentMonth}"),
+                new TelegramInlineButton($"{(transaction.CompetenceMonth == nextMonth ? "✓ " : "")}➡️ Mês que vem ({nextMonth})", $"month:tx:{transaction.Id}:{nextMonth}")
             ],
-            [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]
+            [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{transaction.Id}")]
         ]);
     }
 
-    public static TelegramInlineKeyboard BuildCategoryKeyboard(TransactionRecord tx, IReadOnlyList<CategoryRecord> categories)
+    public static TelegramInlineKeyboard BuildCategoryKeyboard(TransactionRecord transaction, IReadOnlyList<CategoryRecord> categories)
     {
-        var compatible = categories.Where(c => c.Type == "both" || c.Type == tx.Type).ToList();
-        var rows = new List<List<TelegramInlineButton>>();
-        for (var i = 0; i < compatible.Count; i += 2)
+        var compatibleCategories = categories.Where(category => category.Type == "both" || category.Type == transaction.Type).ToList();
+        var keyboardRows = new List<List<TelegramInlineButton>>();
+        for (var index = 0; index < compatibleCategories.Count; index += 2)
         {
-            rows.Add(compatible.Skip(i).Take(2)
-                .Select(c => new TelegramInlineButton($"{(tx.CategoryId == c.Id ? "✓ " : "")}{c.Name}", $"cat:tx:{tx.Id}:{c.Id}"))
-                .ToList());
+            var rowButtons = compatibleCategories
+                .Skip(index)
+                .Take(2)
+                .Select(category => new TelegramInlineButton(
+                    $"{(transaction.CategoryId == category.Id ? "✓ " : "")}{category.Name}",
+                    $"cat:tx:{transaction.Id}:{category.Id}"))
+                .ToList();
+            keyboardRows.Add(rowButtons);
         }
-        rows.Add([new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]);
-        return new(rows);
+        keyboardRows.Add([new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{transaction.Id}")]);
+        return new(keyboardRows);
     }
 
     public static TelegramInlineKeyboard BuildUndoKeyboard(string kind, long id) =>

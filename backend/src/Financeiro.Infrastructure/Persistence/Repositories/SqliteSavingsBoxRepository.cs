@@ -4,38 +4,48 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Financeiro.Infrastructure;
 
-public sealed class SqliteSavingsBoxRepository(FinanceiroDbContext db) : ISavingsBoxRepository
+public sealed class SqliteSavingsBoxRepository(FinanceiroDbContext dbContext) : ISavingsBoxRepository
 {
-    private static SavingsBoxRecord Map(SavingsBoxEntity e) =>
-        new(e.Id, e.Name, e.TargetAmountCents, e.CurrentAmountCents, e.TargetMonth, e.Color, e.Notes, e.IsArchived != 0, e.CreatedAt);
+    private static SavingsBoxRecord MapBox(SavingsBoxEntity entity) =>
+        new(entity.Id, entity.Name, entity.TargetAmountCents, entity.CurrentAmountCents, entity.TargetMonth, entity.Color, entity.Notes, entity.IsArchived != 0, entity.CreatedAt);
 
-    private static SavingsBoxMovementRecord MapMov(SavingsBoxMovementEntity e) =>
-        new(e.Id, e.BoxId, e.Type, e.AmountCents, e.MovementDate, e.Notes, e.CreatedAt);
+    private static SavingsBoxMovementRecord MapMovement(SavingsBoxMovementEntity entity) =>
+        new(entity.Id, entity.BoxId, entity.Type, entity.AmountCents, entity.MovementDate, entity.Notes, entity.CreatedAt);
 
     public List<SavingsBoxRecord> List(bool includeArchived = false)
     {
-        var q = db.SavingsBoxes.AsNoTracking();
-        if (!includeArchived) q = q.Where(b => b.IsArchived == 0);
-        return q.OrderBy(b => b.Name).ToList().Select(Map).ToList();
+        var query = dbContext.SavingsBoxes.AsNoTracking();
+        if (!includeArchived) query = query.Where(box => box.IsArchived == 0);
+        return query.OrderBy(box => box.Name).ToList().Select(MapBox).ToList();
     }
 
     public SavingsBoxRecord? FindById(long id)
     {
-        var e = db.SavingsBoxes.AsNoTracking().FirstOrDefault(b => b.Id == id);
-        return e is null ? null : Map(e);
+        var entity = dbContext.SavingsBoxes.AsNoTracking().FirstOrDefault(box => box.Id == id);
+        return entity is null ? null : MapBox(entity);
     }
 
     public List<SavingsBoxMovementRecord> ListMovements(long boxId) =>
-        db.SavingsBoxMovements.AsNoTracking()
-            .Where(m => m.BoxId == boxId)
-            .OrderByDescending(m => m.MovementDate).ThenByDescending(m => m.Id)
-            .ToList().Select(MapMov).ToList();
+        dbContext.SavingsBoxMovements.AsNoTracking()
+            .Where(movement => movement.BoxId == boxId)
+            .OrderByDescending(movement => movement.MovementDate)
+            .ThenByDescending(movement => movement.Id)
+            .ToList()
+            .Select(MapMovement)
+            .ToList();
 
-    public SavingsBoxRecord Create(string name, long targetAmountCents, long currentAmountCents, string? targetMonth, string color, string? notes, (string Type, long AmountCents, string MovementDate, string? Notes)? initialMovement)
+    public SavingsBoxRecord Create(
+        string name,
+        long targetAmountCents,
+        long currentAmountCents,
+        string? targetMonth,
+        string color,
+        string? notes,
+        (string Type, long AmountCents, string MovementDate, string? Notes)? initialMovement)
     {
-        using var tx = db.Database.BeginTransaction();
-        var now = DateTimeOffset.UtcNow.ToString("O");
-        var e = new SavingsBoxEntity
+        using var dbTransaction = dbContext.Database.BeginTransaction();
+        var createdAt = DateTimeOffset.UtcNow.ToString("O");
+        var boxEntity = new SavingsBoxEntity
         {
             Name = name,
             TargetAmountCents = targetAmountCents,
@@ -43,48 +53,63 @@ public sealed class SqliteSavingsBoxRepository(FinanceiroDbContext db) : ISaving
             TargetMonth = targetMonth,
             Color = color,
             Notes = notes,
-            CreatedAt = now
+            CreatedAt = createdAt
         };
-        db.SavingsBoxes.Add(e);
-        db.SaveChanges();
+        dbContext.SavingsBoxes.Add(boxEntity);
+        dbContext.SaveChanges();
 
         if (initialMovement.HasValue)
         {
-            db.SavingsBoxMovements.Add(new SavingsBoxMovementEntity
+            dbContext.SavingsBoxMovements.Add(new SavingsBoxMovementEntity
             {
-                BoxId = e.Id,
+                BoxId = boxEntity.Id,
                 Type = initialMovement.Value.Type,
                 AmountCents = initialMovement.Value.AmountCents,
                 MovementDate = initialMovement.Value.MovementDate,
                 Notes = initialMovement.Value.Notes,
-                CreatedAt = now
+                CreatedAt = createdAt
             });
-            db.SaveChanges();
+            dbContext.SaveChanges();
         }
-        tx.Commit();
-        return Map(e);
+        dbTransaction.Commit();
+        return MapBox(boxEntity);
     }
 
-    public SavingsBoxRecord? Update(long id, string? name, long? targetAmountCents, bool updateTargetMonth, string? targetMonth, string? color, bool updateNotes, string? notes, bool? isArchived)
+    public SavingsBoxRecord? Update(
+        long id,
+        string? name,
+        long? targetAmountCents,
+        bool updateTargetMonth,
+        string? targetMonth,
+        string? color,
+        bool updateNotes,
+        string? notes,
+        bool? isArchived)
     {
-        var e = db.SavingsBoxes.FirstOrDefault(b => b.Id == id);
-        if (e is null) return null;
-        if (name is not null) e.Name = name;
-        if (targetAmountCents.HasValue) e.TargetAmountCents = targetAmountCents.Value;
-        if (updateTargetMonth) e.TargetMonth = targetMonth;
-        if (color is not null) e.Color = color;
-        if (updateNotes) e.Notes = notes;
-        if (isArchived.HasValue) e.IsArchived = isArchived.Value ? 1 : 0;
-        db.SaveChanges();
-        return Map(e);
+        var boxEntity = dbContext.SavingsBoxes.FirstOrDefault(box => box.Id == id);
+        if (boxEntity is null) return null;
+        if (name is not null) boxEntity.Name = name;
+        if (targetAmountCents.HasValue) boxEntity.TargetAmountCents = targetAmountCents.Value;
+        if (updateTargetMonth) boxEntity.TargetMonth = targetMonth;
+        if (color is not null) boxEntity.Color = color;
+        if (updateNotes) boxEntity.Notes = notes;
+        if (isArchived.HasValue) boxEntity.IsArchived = isArchived.Value ? 1 : 0;
+        dbContext.SaveChanges();
+        return MapBox(boxEntity);
     }
 
-    public (SavingsBoxRecord Box, SavingsBoxMovementRecord Movement) RecordMovementAtomic(long boxId, string type, long amountCents, string movementDate, string? notes, long nextBalanceCents)
+    public (SavingsBoxRecord Box, SavingsBoxMovementRecord Movement) RecordMovementAtomic(
+        long boxId,
+        string type,
+        long amountCents,
+        string movementDate,
+        string? notes,
+        long nextBalanceCents)
     {
-        using var tx = db.Database.BeginTransaction();
-        var box = db.SavingsBoxes.First(b => b.Id == boxId);
-        box.CurrentAmountCents = nextBalanceCents;
-        var mov = new SavingsBoxMovementEntity
+        using var dbTransaction = dbContext.Database.BeginTransaction();
+        var boxEntity = dbContext.SavingsBoxes.First(box => box.Id == boxId);
+        boxEntity.CurrentAmountCents = nextBalanceCents;
+        var movementEntity = new SavingsBoxMovementEntity
         {
             BoxId = boxId,
             Type = type,
@@ -93,18 +118,18 @@ public sealed class SqliteSavingsBoxRepository(FinanceiroDbContext db) : ISaving
             Notes = notes,
             CreatedAt = DateTimeOffset.UtcNow.ToString("O")
         };
-        db.SavingsBoxMovements.Add(mov);
-        db.SaveChanges();
-        tx.Commit();
-        return (Map(box), MapMov(mov));
+        dbContext.SavingsBoxMovements.Add(movementEntity);
+        dbContext.SaveChanges();
+        dbTransaction.Commit();
+        return (MapBox(boxEntity), MapMovement(movementEntity));
     }
 
     public bool Delete(long id)
     {
-        var e = db.SavingsBoxes.FirstOrDefault(b => b.Id == id);
-        if (e is null) return false;
-        db.SavingsBoxes.Remove(e);
-        db.SaveChanges();
+        var boxEntity = dbContext.SavingsBoxes.FirstOrDefault(box => box.Id == id);
+        if (boxEntity is null) return false;
+        dbContext.SavingsBoxes.Remove(boxEntity);
+        dbContext.SaveChanges();
         return true;
     }
 }

@@ -2,8 +2,8 @@ using Financeiro.Application;
 
 namespace Financeiro.Infrastructure;
 
-public sealed class SqliteOverviewMetricsReader(FinanceiroDbContext db) : IOverviewMetricsReader
+public sealed class SqliteOverviewMetricsReader(FinanceiroDbContext dbContext) : IOverviewMetricsReader
 {
-    public int CountCreditCards() => db.CreditCards.Count(c => c.IsArchived == 0);
-    public int CountPurchasePlans() => db.PurchasePlans.Count(p => p.Status == "planned");
+    public int CountCreditCards() => dbContext.CreditCards.Count(card => card.IsArchived == 0);
+    public int CountPurchasePlans() => dbContext.PurchasePlans.Count(plan => plan.Status == "planned");
 }

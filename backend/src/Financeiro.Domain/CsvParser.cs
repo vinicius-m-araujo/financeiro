@@ -46,7 +46,7 @@ public sealed partial class GenericBrazilianCsvParser : ICsvStatementParser
             throw new ValidationError("O arquivo CSV está vazio.");
 
         var lines = Regex.Split(clean, @"\r?\n")
-            .Where(l => !string.IsNullOrWhiteSpace(l))
+            .Where(line => !string.IsNullOrWhiteSpace(line))
             .ToList();
         if (lines.Count < 2)
             throw new ValidationError("O CSV precisa conter cabeçalho e ao menos uma linha de dados.");
@@ -106,8 +106,8 @@ public sealed partial class GenericBrazilianCsvParser : ICsvStatementParser
 
     private static char DetectDelimiter(string headerLine)
     {
-        var semicolons = headerLine.Count(c => c == ';');
-        var commas = headerLine.Count(c => c == ',');
+        var semicolons = headerLine.Count(character => character == ';');
+        var commas = headerLine.Count(character => character == ',');
         return semicolons >= commas ? ';' : ',';
     }
 
@@ -172,8 +172,8 @@ public sealed partial class GenericBrazilianCsvParser : ICsvStatementParser
 
         foreach (var candidate in candidates)
         {
-            var idx = normalized.FindIndex(h => h == candidate || h.Contains(candidate));
-            if (idx != -1) return idx;
+            var matchIndex = normalized.FindIndex(header => header == candidate || header.Contains(candidate));
+            if (matchIndex != -1) return matchIndex;
         }
         return -1;
     }
@@ -183,10 +183,10 @@ public sealed partial class GenericBrazilianCsvParser : ICsvStatementParser
         var value = raw.Trim();
         if (Dates.IsValidDateKey(value)) return value;
 
-        var m = BrDateRegex().Match(value);
-        if (m.Success)
+        var dateMatch = BrDateRegex().Match(value);
+        if (dateMatch.Success)
         {
-            var iso = $"{m.Groups[3].Value}-{m.Groups[2].Value}-{m.Groups[1].Value}";
+            var iso = $"{dateMatch.Groups[3].Value}-{dateMatch.Groups[2].Value}-{dateMatch.Groups[1].Value}";
             if (Dates.IsValidDateKey(iso)) return iso;
         }
 
@@ -200,7 +200,7 @@ public static class CsvSerializer
         IReadOnlyList<TransactionRecord> items,
         IReadOnlyList<CategoryRecord> categories)
     {
-        var map = categories.ToDictionary(c => c.Id, c => c.Name);
+        var categoryNamesById = categories.ToDictionary(category => category.Id, category => category.Name);
         var lines = new List<string> { "Data;Competencia;Descricao;Tipo;Status;Valor;Categoria" };
 
         foreach (var item in items)
@@ -208,7 +208,7 @@ public static class CsvSerializer
             var typeLabel = item.Type == "income" ? "Entrada" : "Saida";
             var statusLabel = item.Status == "paid" ? "Pago" : "Pendente";
             var amountStr = (item.AmountCents / 100.0).ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',');
-            var catName = item.CategoryId.HasValue && map.TryGetValue(item.CategoryId.Value, out var name) ? name : "";
+            var catName = item.CategoryId.HasValue && categoryNamesById.TryGetValue(item.CategoryId.Value, out var categoryName) ? categoryName : "";
             var safeDesc = $"\"{item.Description.Replace("\"", "\"\"")}\"";
             lines.Add(string.Join(';', item.TransactionDate, item.CompetenceMonth, safeDesc, typeLabel, statusLabel, amountStr, catName));
         }

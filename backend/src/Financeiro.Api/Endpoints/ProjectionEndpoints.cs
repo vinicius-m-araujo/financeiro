@@ -4,13 +4,15 @@ namespace Financeiro.Api;
 
 internal static class ProjectionEndpoints
 {
-    public static void MapProjectionEndpoints(this RouteGroupBuilder api)
+    public static void MapProjectionEndpoints(this RouteGroupBuilder apiGroup)
     {
-        api.MapGet("/projection", (HttpRequest req, ProjectionService s) =>
+        apiGroup.MapGet("/projection", (HttpRequest request, ProjectionService projectionService) =>
         {
-            var months = int.TryParse(req.Query["months"], out var m) ? m : 6;
-            var (startMonth, count, points) = s.GetProjection(req.Query["startMonth"].FirstOrDefault(), months);
-            return Results.Ok(new { startMonth, months = count, points });
+            var requestedMonths = int.TryParse(request.Query["months"], out var parsedMonths) ? parsedMonths : 6;
+            var (startMonth, monthsCount, points) = projectionService.GetProjection(
+                request.Query["startMonth"].FirstOrDefault(),
+                requestedMonths);
+            return Results.Ok(new { startMonth, months = monthsCount, points });
         });
     }
 }

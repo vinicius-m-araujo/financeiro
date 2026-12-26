@@ -5,55 +5,68 @@ namespace Financeiro.Api;
 
 internal static class SavingsBoxEndpoints
 {
-    public static void MapSavingsBoxEndpoints(this RouteGroupBuilder api)
+    public static void MapSavingsBoxEndpoints(this RouteGroupBuilder apiGroup)
     {
-        var boxes = api.MapGroup("/savings-boxes");
-        boxes.MapGet("/", (HttpRequest req, SavingsBoxService s) =>
+        var savingsBoxesGroup = apiGroup.MapGroup("/savings-boxes");
+
+        savingsBoxesGroup.MapGet("/", (HttpRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var (items, totalSaved, totalTarget) = s.List(req.Query["includeArchived"] == "true");
-            return Results.Ok(new { items, totalSavedCents = totalSaved, totalTargetCents = totalTarget });
+            var includeArchived = request.Query["includeArchived"] == "true";
+            var (items, totalSavedCents, totalTargetCents) = savingsBoxService.List(includeArchived);
+            return Results.Ok(new { items, totalSavedCents, totalTargetCents });
         });
-        boxes.MapPost("/", async (HttpRequest req, SavingsBoxService s) =>
+
+        savingsBoxesGroup.MapPost("/", async (HttpRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var b = await ReadJsonAsync(req);
-            var created = s.Create(
-                GetStr(b, "name") ?? "",
-                GetLong(b, "targetAmountCents") ?? 0,
-                GetLong(b, "initialAmountCents") ?? 0,
-                GetStr(b, "targetMonth"),
-                GetLong(b, "monthlyContributionCents"),
-                GetBool(b, "createRecurringExpense") ?? false,
-                GetStr(b, "color"),
-                GetStr(b, "notes"));
-            return Results.Json(created, statusCode: 201);
+            var body = await ReadJsonAsync(request);
+            var createdBox = savingsBoxService.Create(
+                GetString(body, "name") ?? "",
+                GetInt64(body, "targetAmountCents") ?? 0,
+                GetInt64(body, "initialAmountCents") ?? 0,
+                GetString(body, "targetMonth"),
+                GetInt64(body, "monthlyContributionCents"),
+                GetBoolean(body, "createRecurringExpense") ?? false,
+                GetString(body, "color"),
+                GetString(body, "notes"));
+            return Results.Json(createdBox, statusCode: 201);
         });
-        boxes.MapPatch("/{id:long}", async (long id, HttpRequest req, SavingsBoxService s) =>
+
+        savingsBoxesGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var b = await ReadJsonAsync(req);
-            return Results.Ok(s.Update(
+            var body = await ReadJsonAsync(request);
+            var updatedBox = savingsBoxService.Update(
                 id,
-                GetStr(b, "name"),
-                GetLong(b, "targetAmountCents"),
-                b.TryGetProperty("targetMonth", out _),
-                GetStr(b, "targetMonth"),
-                GetStr(b, "color"),
-                b.TryGetProperty("notes", out _),
-                GetStr(b, "notes"),
-                GetBool(b, "isArchived")));
+                GetString(body, "name"),
+                GetInt64(body, "targetAmountCents"),
+                body.TryGetProperty("targetMonth", out _),
+                GetString(body, "targetMonth"),
+                GetString(body, "color"),
+                body.TryGetProperty("notes", out _),
+                GetString(body, "notes"),
+                GetBoolean(body, "isArchived"));
+            return Results.Ok(updatedBox);
         });
-        boxes.MapDelete("/{id:long}", (long id, SavingsBoxService s) => { s.Delete(id); return Results.NoContent(); });
-        boxes.MapGet("/{id:long}/movements", (long id, SavingsBoxService s) => Results.Ok(new { items = s.ListMovements(id) }));
-        boxes.MapPost("/{id:long}/movements", async (long id, HttpRequest req, SavingsBoxService s) =>
+
+        savingsBoxesGroup.MapDelete("/{id:long}", (long id, SavingsBoxService savingsBoxService) =>
         {
-            var b = await ReadJsonAsync(req);
-            var (box, mov) = s.RecordMovement(
+            savingsBoxService.Delete(id);
+            return Results.NoContent();
+        });
+
+        savingsBoxesGroup.MapGet("/{id:long}/movements", (long id, SavingsBoxService savingsBoxService) =>
+            Results.Ok(new { items = savingsBoxService.ListMovements(id) }));
+
+        savingsBoxesGroup.MapPost("/{id:long}/movements", async (long id, HttpRequest request, SavingsBoxService savingsBoxService) =>
+        {
+            var body = await ReadJsonAsync(request);
+            var (box, movement) = savingsBoxService.RecordMovement(
                 id,
-                GetStr(b, "type") ?? "deposit",
-                GetLong(b, "amountCents") ?? 0,
-                GetStr(b, "movementDate"),
-                GetStr(b, "notes"),
-                GetBool(b, "createTransaction") ?? false);
-            return Results.Json(new { box, movement = mov }, statusCode: 201);
+                GetString(body, "type") ?? "deposit",
+                GetInt64(body, "amountCents") ?? 0,
+                GetString(body, "movementDate"),
+                GetString(body, "notes"),
+                GetBoolean(body, "createTransaction") ?? false);
+            return Results.Json(new { box, movement }, statusCode: 201);
         });
     }
 }

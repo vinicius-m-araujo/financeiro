@@ -2,11 +2,8 @@ using Financeiro.Domain;
 
 namespace Financeiro.Application;
 
-public sealed record OverviewCounts(int Categories, int CreditCards, int PurchasePlans, int MonthTransactions);
-public sealed record OverviewResult(string Month, MonthlySummary Summary, OverviewCounts Counts);
-
 public sealed class OverviewService(
-    ITransactionReader txReader,
+    ITransactionReader transactionReader,
     ICategoryReader categoryReader,
     IOverviewMetricsReader metricsReader,
     IClock clock,
@@ -19,15 +16,18 @@ public sealed class OverviewService(
             : clock.CurrentMonthKey();
 
         recurrenceMaterializer?.EnsureMonthMaterialized(month);
-        var items = txReader.ListByFilter(new TransactionFilter(month));
+        var transactions = transactionReader.ListByFilter(new TransactionFilter(month));
 
         return new OverviewResult(
             month,
-            OverviewLogic.CalculateMonthlySummary(items),
+            OverviewLogic.CalculateMonthlySummary(transactions),
             new OverviewCounts(
                 categoryReader.Count(),
                 metricsReader.CountCreditCards(),
                 metricsReader.CountPurchasePlans(),
-                items.Count));
+                transactions.Count));
     }
 }
+
+public sealed record OverviewCounts(int Categories, int CreditCards, int PurchasePlans, int MonthTransactions);
+public sealed record OverviewResult(string Month, MonthlySummary Summary, OverviewCounts Counts);

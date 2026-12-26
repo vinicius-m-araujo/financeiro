@@ -4,27 +4,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Financeiro.Infrastructure;
 
-public sealed class SqliteCreditCardRepository(FinanceiroDbContext db) : ICreditCardRepository
+public sealed class SqliteCreditCardRepository(FinanceiroDbContext dbContext) : ICreditCardRepository
 {
-    private static CreditCardRecord Map(CreditCardEntity e) =>
-        new(e.Id, e.Name, e.ClosingDay, e.DueDay, e.LimitCents, e.Color, e.IsArchived != 0, e.CreatedAt);
+    private static CreditCardRecord MapToRecord(CreditCardEntity entity) =>
+        new(entity.Id, entity.Name, entity.ClosingDay, entity.DueDay, entity.LimitCents, entity.Color, entity.IsArchived != 0, entity.CreatedAt);
 
     public List<CreditCardRecord> List(bool includeArchived = false)
     {
-        var q = db.CreditCards.AsNoTracking();
-        if (!includeArchived) q = q.Where(c => c.IsArchived == 0);
-        return q.OrderBy(c => c.Name).ToList().Select(Map).ToList();
+        var query = dbContext.CreditCards.AsNoTracking();
+        if (!includeArchived) query = query.Where(card => card.IsArchived == 0);
+        return query.OrderBy(card => card.Name).ToList().Select(MapToRecord).ToList();
     }
 
     public CreditCardRecord? FindById(long id)
     {
-        var e = db.CreditCards.AsNoTracking().FirstOrDefault(c => c.Id == id);
-        return e is null ? null : Map(e);
+        var entity = dbContext.CreditCards.AsNoTracking().FirstOrDefault(card => card.Id == id);
+        return entity is null ? null : MapToRecord(entity);
     }
 
     public CreditCardRecord Create(string name, int closingDay, int dueDay, long? limitCents, string color)
     {
-        var e = new CreditCardEntity
+        var entity = new CreditCardEntity
         {
             Name = name,
             ClosingDay = closingDay,
@@ -33,31 +33,31 @@ public sealed class SqliteCreditCardRepository(FinanceiroDbContext db) : ICredit
             Color = color,
             CreatedAt = DateTimeOffset.UtcNow.ToString("O")
         };
-        db.CreditCards.Add(e);
-        db.SaveChanges();
-        return Map(e);
+        dbContext.CreditCards.Add(entity);
+        dbContext.SaveChanges();
+        return MapToRecord(entity);
     }
 
     public CreditCardRecord? Update(long id, string? name, int? closingDay, int? dueDay, long? limitCents, bool updateLimit, string? color, bool? isArchived)
     {
-        var e = db.CreditCards.FirstOrDefault(c => c.Id == id);
-        if (e is null) return null;
-        if (name is not null) e.Name = name;
-        if (closingDay.HasValue) e.ClosingDay = closingDay.Value;
-        if (dueDay.HasValue) e.DueDay = dueDay.Value;
-        if (updateLimit) e.LimitCents = limitCents;
-        if (color is not null) e.Color = color;
-        if (isArchived.HasValue) e.IsArchived = isArchived.Value ? 1 : 0;
-        db.SaveChanges();
-        return Map(e);
+        var entity = dbContext.CreditCards.FirstOrDefault(card => card.Id == id);
+        if (entity is null) return null;
+        if (name is not null) entity.Name = name;
+        if (closingDay.HasValue) entity.ClosingDay = closingDay.Value;
+        if (dueDay.HasValue) entity.DueDay = dueDay.Value;
+        if (updateLimit) entity.LimitCents = limitCents;
+        if (color is not null) entity.Color = color;
+        if (isArchived.HasValue) entity.IsArchived = isArchived.Value ? 1 : 0;
+        dbContext.SaveChanges();
+        return MapToRecord(entity);
     }
 
     public bool Delete(long id)
     {
-        var e = db.CreditCards.FirstOrDefault(c => c.Id == id);
-        if (e is null) return false;
-        db.CreditCards.Remove(e);
-        db.SaveChanges();
+        var entity = dbContext.CreditCards.FirstOrDefault(card => card.Id == id);
+        if (entity is null) return false;
+        dbContext.CreditCards.Remove(entity);
+        dbContext.SaveChanges();
         return true;
     }
 }

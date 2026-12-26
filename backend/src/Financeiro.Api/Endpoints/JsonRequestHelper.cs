@@ -5,13 +5,13 @@ namespace Financeiro.Api;
 
 internal static class JsonRequestHelper
 {
-    public static async Task<JsonElement> ReadJsonAsync(HttpRequest req)
+    public static async Task<JsonElement> ReadJsonAsync(HttpRequest request)
     {
-        if (req.ContentLength is 0) return JsonDocument.Parse("{}").RootElement.Clone();
+        if (request.ContentLength is 0) return JsonDocument.Parse("{}").RootElement.Clone();
         try
         {
-            using var doc = await JsonDocument.ParseAsync(req.Body);
-            return doc.RootElement.Clone();
+            using var document = await JsonDocument.ParseAsync(request.Body);
+            return document.RootElement.Clone();
         }
         catch
         {
@@ -19,26 +19,26 @@ internal static class JsonRequestHelper
         }
     }
 
-    public static string? GetStr(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.String
-            ? v.GetString()
+    public static string? GetString(JsonElement json, string propertyName) =>
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()
             : null;
 
-    public static long? GetLong(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n)
-            ? n
+    public static long? GetInt64(JsonElement json, string propertyName) =>
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var number)
+            ? number
             : null;
 
-    public static int? GetInt(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)
-            ? n
+    public static int? GetInt32(JsonElement json, string propertyName) =>
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.Number && property.TryGetInt32(out var number)
+            ? number
             : null;
 
-    public static bool? GetBool(JsonElement el, string prop) =>
-        el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? v.GetBoolean()
+    public static bool? GetBoolean(JsonElement json, string propertyName) =>
+        json.ValueKind == JsonValueKind.Object && json.TryGetProperty(propertyName, out var property) && property.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? property.GetBoolean()
             : null;
 
-    public static long? ParseQueryLong(StringValues values) =>
-        long.TryParse(values.FirstOrDefault(), out var n) && n > 0 ? n : null;
+    public static long? ParseQueryInt64(StringValues queryValues) =>
+        long.TryParse(queryValues.FirstOrDefault(), out var number) && number > 0 ? number : null;
 }

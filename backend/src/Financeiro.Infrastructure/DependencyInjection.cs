@@ -16,23 +16,23 @@ public static class DependencyInjection
         services.AddSingleton<IBackupProvider>(new SqliteBackupProvider(databasePath));
         services.AddSingleton<IBackupStorage, LocalBackupStorage>();
 
-        services.AddDbContext<FinanceiroDbContext>(o =>
-            o.UseSqlite($"Data Source={databasePath}"));
+        services.AddDbContext<FinanceiroDbContext>(dbOptions =>
+            dbOptions.UseSqlite($"Data Source={databasePath}"));
 
         services.AddScoped<IDatabaseHealthCheck, SqliteDatabaseHealthCheck>();
         services.AddScoped<ICategoryRepository, SqliteCategoryRepository>();
-        services.AddScoped<ICategoryReader>(sp => sp.GetRequiredService<ICategoryRepository>());
+        services.AddScoped<ICategoryReader>(provider => provider.GetRequiredService<ICategoryRepository>());
         services.AddScoped<IAccountRepository, SqliteAccountRepository>();
-        services.AddScoped<IAccountReader>(sp => sp.GetRequiredService<IAccountRepository>());
+        services.AddScoped<IAccountReader>(provider => provider.GetRequiredService<IAccountRepository>());
         services.AddScoped<ICreditCardRepository, SqliteCreditCardRepository>();
-        services.AddScoped<ICreditCardReader>(sp => sp.GetRequiredService<ICreditCardRepository>());
+        services.AddScoped<ICreditCardReader>(provider => provider.GetRequiredService<ICreditCardRepository>());
         services.AddScoped<ITransactionRepository, SqliteTransactionRepository>();
-        services.AddScoped<ITransactionReader>(sp => sp.GetRequiredService<ITransactionRepository>());
+        services.AddScoped<ITransactionReader>(provider => provider.GetRequiredService<ITransactionRepository>());
         services.AddScoped<IInstallmentRepository, SqliteInstallmentRepository>();
         services.AddScoped<IRecurrenceRepository, SqliteRecurrenceRepository>();
-        services.AddScoped<IRecurrenceSkipReader>(sp => sp.GetRequiredService<IRecurrenceRepository>());
-        services.AddScoped<IRecurrenceSkipRecorder>(sp => sp.GetRequiredService<IRecurrenceRepository>());
-        services.AddScoped<IRecurrenceRuleUpdater>(sp => sp.GetRequiredService<IRecurrenceRepository>());
+        services.AddScoped<IRecurrenceSkipReader>(provider => provider.GetRequiredService<IRecurrenceRepository>());
+        services.AddScoped<IRecurrenceSkipRecorder>(provider => provider.GetRequiredService<IRecurrenceRepository>());
+        services.AddScoped<IRecurrenceRuleUpdater>(provider => provider.GetRequiredService<IRecurrenceRepository>());
         services.AddScoped<IPurchasePlanRepository, SqlitePurchasePlanRepository>();
         services.AddScoped<ISavingsBoxRepository, SqliteSavingsBoxRepository>();
         services.AddScoped<IOverviewMetricsReader, SqliteOverviewMetricsReader>();
@@ -51,7 +51,7 @@ public static class DependencyInjection
         services.AddScoped<CreditCardService>();
         services.AddScoped<InstallmentService>();
         services.AddScoped<RecurrenceService>();
-        services.AddScoped<IRecurrenceMaterializer>(sp => sp.GetRequiredService<RecurrenceService>());
+        services.AddScoped<IRecurrenceMaterializer>(provider => provider.GetRequiredService<RecurrenceService>());
         services.AddScoped<ProjectionService>();
         services.AddScoped<PurchasePlanService>();
         services.AddScoped<TransactionService>();

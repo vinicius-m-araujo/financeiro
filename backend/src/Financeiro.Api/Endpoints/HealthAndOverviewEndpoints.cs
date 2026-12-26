@@ -5,17 +5,18 @@ namespace Financeiro.Api;
 
 internal static class HealthAndOverviewEndpoints
 {
-    public static void MapHealthAndOverviewEndpoints(this RouteGroupBuilder api)
+    public static void MapHealthAndOverviewEndpoints(this RouteGroupBuilder apiGroup)
     {
-        api.MapGet("/health", (IDatabaseHealthCheck healthCheck, IClock clock) =>
+        apiGroup.MapGet("/health", (IDatabaseHealthCheck healthCheck, IClock clock) =>
         {
-            var ok = healthCheck.CanConnect();
+            var isDatabaseHealthy = healthCheck.CanConnect();
+            var statusLabel = isDatabaseHealthy ? "ok" : "error";
             return Results.Json(
-                new { status = ok ? "ok" : "error", database = ok ? "ok" : "error", timestamp = clock.NowIso() },
-                statusCode: ok ? 200 : 503);
+                new { status = statusLabel, database = statusLabel, timestamp = clock.NowIso() },
+                statusCode: isDatabaseHealthy ? 200 : 503);
         });
 
-        api.MapGet("/overview", (HttpRequest req, OverviewService service) =>
-            Results.Ok(service.GetMonthlyOverview(req.Query["month"].FirstOrDefault())));
+        apiGroup.MapGet("/overview", (HttpRequest request, OverviewService overviewService) =>
+            Results.Ok(overviewService.GetMonthlyOverview(request.Query["month"].FirstOrDefault())));
     }
 }

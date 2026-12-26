@@ -3,12 +3,12 @@ using Financeiro.Domain;
 namespace Financeiro.Application;
 
 public sealed class InstallmentService(
-    IInstallmentRepository repo,
-    ICreditCardReader cardReader,
+    IInstallmentRepository installmentRepository,
+    ICreditCardReader creditCardReader,
     ICategoryReader categoryReader,
     IAccountReader? accountReader = null)
 {
-    public List<InstallmentGroupRecord> ListGroups() => repo.ListGroups();
+    public List<InstallmentGroupRecord> ListGroups() => installmentRepository.ListGroups();
 
     public (InstallmentGroupRecord Group, List<TransactionRecord> Transactions) CreatePurchase(
         string description,
@@ -23,10 +23,10 @@ public sealed class InstallmentService(
         string source = "manual",
         string? notes = null)
     {
-        var trimmed = description.Trim();
-        if (string.IsNullOrEmpty(trimmed)) throw new ValidationError("A descrição da compra parcelada é obrigatória.");
+        var trimmedDescription = description.Trim();
+        if (string.IsNullOrEmpty(trimmedDescription)) throw new ValidationError("A descrição da compra parcelada é obrigatória.");
 
-        var card = ReferenceValidator.EnsureCreditCardExists(cardReader, creditCardId);
+        var creditCard = ReferenceValidator.EnsureCreditCardExists(creditCardReader, creditCardId);
         ReferenceValidator.EnsureCategoryExists(categoryReader, categoryId);
         ReferenceValidator.EnsureAccountExists(accountReader, accountId);
 
@@ -35,30 +35,37 @@ public sealed class InstallmentService(
             installmentCount,
             purchaseDate,
             paidInstallmentsCount,
-            card?.ClosingDay,
+            creditCard?.ClosingDay,
             firstCompetenceMonth);
 
-        var cleanNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-        var drafts = schedule.Installments.Select(item => new CreateTransactionData(
-            Description: trimmed,
+        var sanitizedNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        var transactionDrafts = schedule.Installments.Select(installment => new CreateTransactionData(
+            Description: trimmedDescription,
             Type: "expense",
-            AmountCents: item.AmountCents,
+            AmountCents: installment.AmountCents,
             TransactionDate: purchaseDate,
-            CompetenceMonth: item.CompetenceMonth,
-            Status: item.Status,
+            CompetenceMonth: installment.CompetenceMonth,
+            Status: installment.Status,
             CategoryId: categoryId,
             AccountId: accountId,
             CreditCardId: creditCardId,
-            InstallmentNumber: item.InstallmentNumber,
+            InstallmentNumber: installment.InstallmentNumber,
             Source: source,
-            Notes: cleanNotes)).ToList();
+            Notes: sanitizedNotes)).ToList();
 
-        return repo.CreateGroupWithTransactions(
-            trimmed, totalAmountCents, installmentCount, creditCardId, categoryId, purchaseDate, schedule.FirstCompetenceMonth, drafts);
+        return installmentRepository.CreateGroupWithTransactions(
+            trimmedDescription,
+            totalAmountCents,
+            installmentCount,
+            creditCardId,
+            categoryId,
+            purchaseDate,
+            schedule.FirstCompetenceMonth,
+            transactionDrafts);
     }
 
     public void DeleteGroup(long id)
     {
-        if (!repo.DeleteGroup(id)) throw new NotFoundError("Parcelamento não encontrado.");
+        if (!installmentRepository.DeleteGroup(id)) throw new NotFoundError("Parcelamento não encontrado.");
     }
 }
