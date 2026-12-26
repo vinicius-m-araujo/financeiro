@@ -1,8 +1,6 @@
 using System.Text;
-using System.Text.Json;
 using Financeiro.Application;
 using Financeiro.Domain;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -12,50 +10,23 @@ internal static class ImportExportEndpoints
     {
         var importExportGroup = apiGroup.MapGroup("/import-export");
 
-        importExportGroup.MapPost("/csv/preview", async (HttpRequest request, ImportExportService importExportService) =>
+        importExportGroup.MapPost("/csv/preview", (CsvPreviewRequest request, ImportExportService importExportService) =>
         {
-            var body = await ReadJsonAsync(request);
-            CsvColumnMapping? columnMapping = null;
-            if (body.TryGetProperty("mapping", out var mappingElement) && mappingElement.ValueKind == JsonValueKind.Object)
-            {
-                columnMapping = new CsvColumnMapping(
-                    GetString(mappingElement, "dateColumn") ?? "",
-                    GetString(mappingElement, "descriptionColumn") ?? "",
-                    GetString(mappingElement, "amountColumn") ?? "",
-                    GetBoolean(mappingElement, "invertSign") ?? false);
-            }
             var preview = importExportService.PreviewCsv(
-                GetString(body, "csvText") ?? "",
-                GetString(body, "parserId"),
-                columnMapping);
+                request.CsvText ?? "",
+                request.ParserId,
+                request.Mapping?.ToDomain());
             return Results.Ok(preview);
         });
 
-        importExportGroup.MapPost("/csv/commit", async (HttpRequest request, ImportExportService importExportService) =>
+        importExportGroup.MapPost("/csv/commit", (CsvCommitRequest request, ImportExportService importExportService) =>
         {
-            var body = await ReadJsonAsync(request);
-            var rows = new List<ImportCsvCommitRow>();
-            if (body.TryGetProperty("rows", out var rowsArray) && rowsArray.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var rowElement in rowsArray.EnumerateArray())
-                {
-                    rows.Add(new ImportCsvCommitRow(
-                        GetString(rowElement, "transactionDate") ?? "",
-                        GetString(rowElement, "description") ?? "",
-                        GetString(rowElement, "type") ?? "expense",
-                        GetInt64(rowElement, "amountCents") ?? 0,
-                        GetString(rowElement, "status"),
-                        GetString(rowElement, "competenceMonth"),
-                        GetInt64(rowElement, "categoryId"),
-                        GetInt64(rowElement, "accountId"),
-                        GetInt64(rowElement, "creditCardId")));
-                }
-            }
+            var rows = (request.Rows ?? []).Select(row => row.ToCommand()).ToList();
             var createdTransactions = importExportService.CommitCsv(
                 rows,
-                GetInt64(body, "defaultCreditCardId"),
-                GetInt64(body, "defaultAccountId"),
-                GetInt64(body, "defaultCategoryId"));
+                request.DefaultCreditCardId,
+                request.DefaultAccountId,
+                request.DefaultCategoryId);
             return Results.Json(new { importedCount = createdTransactions.Count, items = createdTransactions }, statusCode: 201);
         });
 
@@ -65,13 +36,13 @@ internal static class ImportExportEndpoints
                 "text/csv; charset=utf-8",
                 "modelo-importacao-financeiro.csv"));
 
-        importExportGroup.MapGet("/csv/export", (HttpRequest request, ImportExportService importExportService, IClock clock) =>
+        importExportGroup.MapGet("/csv/export", (string? month, ImportExportService importExportService, IClock clock) =>
         {
-            var month = request.Query["month"].FirstOrDefault() ?? clock.CurrentMonthKey();
+            var resolvedMonth = string.IsNullOrWhiteSpace(month) ? clock.CurrentMonthKey() : month;
             return Results.File(
-                Encoding.UTF8.GetBytes(importExportService.ExportMonthCsv(month)),
+                Encoding.UTF8.GetBytes(importExportService.ExportMonthCsv(resolvedMonth)),
                 "text/csv; charset=utf-8",
-                $"financeiro-{month}.csv");
+                $"financeiro-{resolvedMonth}.csv");
         });
 
         importExportGroup.MapGet("/backup", async (ImportExportService importExportService, CancellationToken cancellationToken) =>
@@ -81,11 +52,9 @@ internal static class ImportExportEndpoints
             return Results.File(bytes, "application/octet-stream", backup.Filename);
         });
 
-        importExportGroup.MapPost("/backup/snapshot", async (HttpRequest request, ImportExportService importExportService, CancellationToken cancellationToken) =>
+        importExportGroup.MapPost("/backup/snapshot", async (SnapshotBackupRequest? request, ImportExportService importExportService, CancellationToken cancellationToken) =>
         {
-            var body = await ReadJsonAsync(request);
-            var forceSnapshot = GetBoolean(body, "force") ?? false;
-            var (created, backup) = await importExportService.CreateSnapshotAsync(forceSnapshot, cancellationToken);
+            var (created, backup) = await importExportService.CreateSnapshotAsync(request?.Force ?? false, cancellationToken);
             return Results.Ok(new { created, backup });
         });
 

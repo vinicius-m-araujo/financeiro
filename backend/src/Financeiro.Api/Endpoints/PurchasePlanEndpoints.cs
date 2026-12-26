@@ -1,5 +1,4 @@
 using Financeiro.Application;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -12,50 +11,47 @@ internal static class PurchasePlanEndpoints
         purchasePlansGroup.MapGet("/", (PurchasePlanService purchasePlanService) =>
             Results.Ok(new { items = purchasePlanService.List() }));
 
-        purchasePlansGroup.MapPost("/", async (HttpRequest request, PurchasePlanService purchasePlanService) =>
+        purchasePlansGroup.MapPost("/", (CreatePurchasePlanRequest request, PurchasePlanService purchasePlanService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdPlan = purchasePlanService.Create(
-                GetString(body, "name") ?? "",
-                GetInt64(body, "estimatedAmountCents") ?? 0,
-                GetInt32(body, "installmentCount") ?? 1,
-                GetString(body, "plannedStartMonth") ?? "",
-                GetInt64(body, "creditCardId"),
-                GetInt64(body, "categoryId"),
-                GetString(body, "priority") ?? "medium",
-                GetBoolean(body, "isSimulated") ?? true,
-                GetString(body, "notes"));
+                request.Name ?? "",
+                request.EstimatedAmountCents ?? 0,
+                request.InstallmentCount ?? 1,
+                request.PlannedStartMonth ?? "",
+                request.CreditCardId,
+                request.CategoryId,
+                request.Priority ?? "medium",
+                request.IsSimulated ?? true,
+                request.Notes);
             return Results.Json(createdPlan, statusCode: 201);
         });
 
-        purchasePlansGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, PurchasePlanService purchasePlanService) =>
+        purchasePlansGroup.MapPatch("/{id:long}", (long id, UpdatePurchasePlanRequest request, PurchasePlanService purchasePlanService) =>
         {
-            var body = await ReadJsonAsync(request);
             var updatedPlan = purchasePlanService.Update(
                 id,
-                GetString(body, "name"),
-                GetInt64(body, "estimatedAmountCents"),
-                GetInt32(body, "installmentCount"),
-                body.TryGetProperty("creditCardId", out _),
-                GetInt64(body, "creditCardId"),
-                body.TryGetProperty("categoryId", out _),
-                GetInt64(body, "categoryId"),
-                GetString(body, "plannedStartMonth"),
-                GetString(body, "priority"),
-                GetBoolean(body, "isSimulated"),
-                GetString(body, "status"),
-                body.TryGetProperty("notes", out _),
-                GetString(body, "notes"));
+                request.Name,
+                request.EstimatedAmountCents,
+                request.InstallmentCount,
+                request.CreditCardId.IsSpecified,
+                request.CreditCardId.Value,
+                request.CategoryId.IsSpecified,
+                request.CategoryId.Value,
+                request.PlannedStartMonth,
+                request.Priority,
+                request.IsSimulated,
+                request.Status,
+                request.Notes.IsSpecified,
+                request.Notes.Value);
             return Results.Ok(updatedPlan);
         });
 
-        purchasePlansGroup.MapPost("/{id:long}/convert", async (HttpRequest request, long id, PurchasePlanService purchasePlanService) =>
+        purchasePlansGroup.MapPost("/{id:long}/convert", (long id, ConvertPurchasePlanRequest? request, PurchasePlanService purchasePlanService) =>
         {
-            var body = await ReadJsonAsync(request);
             var (plan, created) = purchasePlanService.ConvertToPurchase(
                 id,
-                GetString(body, "purchaseDate"),
-                GetString(body, "firstCompetenceMonth"));
+                request?.PurchaseDate,
+                request?.FirstCompetenceMonth);
             return Results.Json(new { plan, created }, statusCode: 201);
         });
 

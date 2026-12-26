@@ -1,6 +1,5 @@
 using Financeiro.Application;
 using Financeiro.Domain;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -13,43 +12,41 @@ internal static class RecurrenceEndpoints
         recurrencesGroup.MapGet("/", (RecurrenceService recurrenceService) =>
             Results.Ok(new { items = recurrenceService.List() }));
 
-        recurrencesGroup.MapPost("/", async (HttpRequest request, RecurrenceService recurrenceService) =>
+        recurrencesGroup.MapPost("/", (CreateRecurrenceRequest request, RecurrenceService recurrenceService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdRule = recurrenceService.Create(
-                GetString(body, "description") ?? "",
-                GetString(body, "type") ?? "expense",
-                GetInt64(body, "amountCents") ?? 0,
-                GetString(body, "frequency") ?? "monthly",
-                GetInt32(body, "dayOfMonth") ?? 1,
-                GetInt64(body, "categoryId"),
-                GetInt64(body, "accountId"),
-                GetInt64(body, "creditCardId"),
-                GetString(body, "startMonth") ?? "",
-                GetString(body, "endMonth"),
-                GetString(body, "initialStatus") ?? "pending");
+                request.Description ?? "",
+                request.Type ?? "expense",
+                request.AmountCents ?? 0,
+                request.Frequency ?? "monthly",
+                request.DayOfMonth ?? 1,
+                request.CategoryId,
+                request.AccountId,
+                request.CreditCardId,
+                request.StartMonth ?? "",
+                request.EndMonth,
+                request.InitialStatus ?? "pending");
             return Results.Json(createdRule, statusCode: 201);
         });
 
-        recurrencesGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, RecurrenceService recurrenceService) =>
+        recurrencesGroup.MapPatch("/{id:long}", (long id, UpdateRecurrenceRequest request, RecurrenceService recurrenceService) =>
         {
-            var body = await ReadJsonAsync(request);
             var patch = new RecurringRulePatch(
-                Description: GetString(body, "description"),
-                Type: GetString(body, "type"),
-                AmountCents: GetInt64(body, "amountCents"),
-                Frequency: GetString(body, "frequency"),
-                DayOfMonth: GetInt32(body, "dayOfMonth"),
-                UpdateCategoryId: body.TryGetProperty("categoryId", out _),
-                CategoryId: GetInt64(body, "categoryId"),
-                UpdateAccountId: body.TryGetProperty("accountId", out _),
-                AccountId: GetInt64(body, "accountId"),
-                UpdateCreditCardId: body.TryGetProperty("creditCardId", out _),
-                CreditCardId: GetInt64(body, "creditCardId"),
-                StartMonth: GetString(body, "startMonth"),
-                UpdateEndMonth: body.TryGetProperty("endMonth", out _),
-                EndMonth: GetString(body, "endMonth"),
-                IsActive: GetBoolean(body, "isActive"));
+                Description: request.Description,
+                Type: request.Type,
+                AmountCents: request.AmountCents,
+                Frequency: request.Frequency,
+                DayOfMonth: request.DayOfMonth,
+                UpdateCategoryId: request.CategoryId.IsSpecified,
+                CategoryId: request.CategoryId.Value,
+                UpdateAccountId: request.AccountId.IsSpecified,
+                AccountId: request.AccountId.Value,
+                UpdateCreditCardId: request.CreditCardId.IsSpecified,
+                CreditCardId: request.CreditCardId.Value,
+                StartMonth: request.StartMonth,
+                UpdateEndMonth: request.EndMonth.IsSpecified,
+                EndMonth: request.EndMonth.Value,
+                IsActive: request.IsActive);
             return Results.Ok(recurrenceService.Update(id, patch));
         });
 
@@ -59,12 +56,11 @@ internal static class RecurrenceEndpoints
             return Results.NoContent();
         });
 
-        recurrencesGroup.MapPost("/materialize", async (HttpRequest request, RecurrenceService recurrenceService, IClock clock) =>
+        recurrencesGroup.MapPost("/materialize", (MaterializeRecurrenceRequest? request, RecurrenceService recurrenceService, IClock clock) =>
         {
-            var body = await ReadJsonAsync(request);
-            var month = GetString(body, "month") ?? clock.CurrentMonthKey();
-            var createdTransactions = recurrenceService.MaterializeMonth(month);
-            return Results.Ok(new { month, createdCount = createdTransactions.Count, items = createdTransactions });
+            var resolvedMonth = request?.Month ?? clock.CurrentMonthKey();
+            var createdTransactions = recurrenceService.MaterializeMonth(resolvedMonth);
+            return Results.Ok(new { month = resolvedMonth, createdCount = createdTransactions.Count, items = createdTransactions });
         });
     }
 }

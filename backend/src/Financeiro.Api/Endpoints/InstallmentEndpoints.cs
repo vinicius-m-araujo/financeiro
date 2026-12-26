@@ -1,5 +1,4 @@
 using Financeiro.Application;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -12,21 +11,20 @@ internal static class InstallmentEndpoints
         installmentsGroup.MapGet("/", (InstallmentService installmentService) =>
             Results.Ok(new { items = installmentService.ListGroups() }));
 
-        installmentsGroup.MapPost("/", async (HttpRequest request, InstallmentService installmentService) =>
+        installmentsGroup.MapPost("/", (CreateInstallmentPurchaseRequest request, InstallmentService installmentService) =>
         {
-            var body = await ReadJsonAsync(request);
             var (group, transactions) = installmentService.CreatePurchase(
-                GetString(body, "description") ?? "",
-                GetInt64(body, "totalAmountCents") ?? 0,
-                GetInt32(body, "installmentCount") ?? 1,
-                GetString(body, "purchaseDate") ?? "",
-                GetInt32(body, "paidInstallmentsCount") ?? 0,
-                GetInt64(body, "creditCardId"),
-                GetInt64(body, "accountId"),
-                GetInt64(body, "categoryId"),
-                GetString(body, "firstCompetenceMonth"),
+                request.Description ?? "",
+                request.TotalAmountCents ?? 0,
+                request.InstallmentCount ?? 1,
+                request.PurchaseDate ?? "",
+                request.PaidInstallmentsCount ?? 0,
+                request.CreditCardId,
+                request.AccountId,
+                request.CategoryId,
+                request.FirstCompetenceMonth,
                 "manual",
-                GetString(body, "notes"));
+                request.Notes);
             return Results.Json(new { group, transactions }, statusCode: 201);
         });
 

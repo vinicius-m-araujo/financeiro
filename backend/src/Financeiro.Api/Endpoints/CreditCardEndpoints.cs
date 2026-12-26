@@ -1,6 +1,5 @@
 using Financeiro.Application;
 using Financeiro.Domain;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -10,36 +9,31 @@ internal static class CreditCardEndpoints
     {
         var creditCardsGroup = apiGroup.MapGroup("/credit-cards");
 
-        creditCardsGroup.MapGet("/", (HttpRequest request, CreditCardService creditCardService) =>
-        {
-            var includeArchived = request.Query["includeArchived"] == "true";
-            return Results.Ok(new { items = creditCardService.List(includeArchived) });
-        });
+        creditCardsGroup.MapGet("/", (bool? includeArchived, CreditCardService creditCardService) =>
+            Results.Ok(new { items = creditCardService.List(includeArchived == true) }));
 
-        creditCardsGroup.MapPost("/", async (HttpRequest request, CreditCardService creditCardService) =>
+        creditCardsGroup.MapPost("/", (CreateCreditCardRequest request, CreditCardService creditCardService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdCard = creditCardService.Create(
-                GetString(body, "name") ?? "",
-                GetInt32(body, "closingDay") ?? 0,
-                GetInt32(body, "dueDay") ?? 0,
-                GetInt64(body, "limitCents"),
-                GetString(body, "color") ?? "#8b5cf6");
+                request.Name ?? "",
+                request.ClosingDay ?? 0,
+                request.DueDay ?? 0,
+                request.LimitCents,
+                request.Color ?? "#8b5cf6");
             return Results.Json(createdCard, statusCode: 201);
         });
 
-        creditCardsGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, CreditCardService creditCardService) =>
+        creditCardsGroup.MapPatch("/{id:long}", (long id, UpdateCreditCardRequest request, CreditCardService creditCardService) =>
         {
-            var body = await ReadJsonAsync(request);
             var updatedCard = creditCardService.Update(
                 id,
-                GetString(body, "name"),
-                GetInt32(body, "closingDay"),
-                GetInt32(body, "dueDay"),
-                GetInt64(body, "limitCents"),
-                body.TryGetProperty("limitCents", out _),
-                GetString(body, "color"),
-                GetBoolean(body, "isArchived"));
+                request.Name,
+                request.ClosingDay,
+                request.DueDay,
+                request.LimitCents.Value,
+                request.LimitCents.IsSpecified,
+                request.Color,
+                request.IsArchived);
             return Results.Ok(updatedCard);
         });
 
@@ -49,17 +43,16 @@ internal static class CreditCardEndpoints
             return Results.NoContent();
         });
 
-        creditCardsGroup.MapGet("/{id:long}/invoice", (long id, HttpRequest request, CreditCardService creditCardService, IClock clock) =>
+        creditCardsGroup.MapGet("/{id:long}/invoice", (long id, string? month, CreditCardService creditCardService, IClock clock) =>
         {
-            var month = request.Query["month"].FirstOrDefault() ?? clock.CurrentMonthKey();
-            return Results.Ok(creditCardService.GetInvoice(id, month));
+            var resolvedMonth = string.IsNullOrWhiteSpace(month) ? clock.CurrentMonthKey() : month;
+            return Results.Ok(creditCardService.GetInvoice(id, resolvedMonth));
         });
 
-        creditCardsGroup.MapPost("/{id:long}/invoice/pay", async (long id, HttpRequest request, CreditCardService creditCardService, IClock clock) =>
+        creditCardsGroup.MapPost("/{id:long}/invoice/pay", (long id, PayInvoiceRequest? request, CreditCardService creditCardService, IClock clock) =>
         {
-            var body = await ReadJsonAsync(request);
-            var month = GetString(body, "month") ?? clock.CurrentMonthKey();
-            return Results.Ok(new { updatedCount = creditCardService.PayInvoice(id, month) });
+            var resolvedMonth = request?.Month ?? clock.CurrentMonthKey();
+            return Results.Ok(new { updatedCount = creditCardService.PayInvoice(id, resolvedMonth) });
         });
     }
 }

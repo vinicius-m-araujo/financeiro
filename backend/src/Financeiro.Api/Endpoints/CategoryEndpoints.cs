@@ -1,5 +1,4 @@
 using Financeiro.Application;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -12,24 +11,18 @@ internal static class CategoryEndpoints
         categoriesGroup.MapGet("/", (CategoryService categoryService) =>
             Results.Ok(new { items = categoryService.List() }));
 
-        categoriesGroup.MapPost("/", async (HttpRequest request, CategoryService categoryService) =>
+        categoriesGroup.MapPost("/", (CreateCategoryRequest request, CategoryService categoryService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdCategory = categoryService.Create(
-                GetString(body, "name") ?? "",
-                GetString(body, "type") ?? "expense",
-                GetString(body, "color") ?? "#64748b");
+                request.Name ?? "",
+                request.Type ?? "expense",
+                request.Color ?? "#64748b");
             return Results.Json(createdCategory, statusCode: 201);
         });
 
-        categoriesGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, CategoryService categoryService) =>
+        categoriesGroup.MapPatch("/{id:long}", (long id, UpdateCategoryRequest request, CategoryService categoryService) =>
         {
-            var body = await ReadJsonAsync(request);
-            var updatedCategory = categoryService.Update(
-                id,
-                GetString(body, "name"),
-                GetString(body, "type"),
-                GetString(body, "color"));
+            var updatedCategory = categoryService.Update(id, request.Name, request.Type, request.Color);
             return Results.Ok(updatedCategory);
         });
 

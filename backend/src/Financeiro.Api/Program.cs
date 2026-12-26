@@ -13,6 +13,7 @@ builder.WebHost.UseUrls($"http://0.0.0.0:{appEnv.Port}");
 builder.Services.ConfigureHttpJsonOptions(jsonOptions =>
 {
     jsonOptions.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    jsonOptions.SerializerOptions.Converters.Add(new PatchValueJsonConverterFactory());
 });
 
 builder.Services.AddSingleton(appEnv);

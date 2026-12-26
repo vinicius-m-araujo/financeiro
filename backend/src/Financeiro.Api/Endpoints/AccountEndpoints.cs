@@ -1,5 +1,4 @@
 using Financeiro.Application;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -9,31 +8,26 @@ internal static class AccountEndpoints
     {
         var accountsGroup = apiGroup.MapGroup("/accounts");
 
-        accountsGroup.MapGet("/", (HttpRequest request, AccountService accountService) =>
-        {
-            var includeArchived = request.Query["includeArchived"] == "true";
-            return Results.Ok(new { items = accountService.List(includeArchived) });
-        });
+        accountsGroup.MapGet("/", (bool? includeArchived, AccountService accountService) =>
+            Results.Ok(new { items = accountService.List(includeArchived == true) }));
 
-        accountsGroup.MapPost("/", async (HttpRequest request, AccountService accountService) =>
+        accountsGroup.MapPost("/", (CreateAccountRequest request, AccountService accountService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdAccount = accountService.Create(
-                GetString(body, "name") ?? "",
-                GetString(body, "type") ?? "checking",
-                GetString(body, "color") ?? "#0ea5e9");
+                request.Name ?? "",
+                request.Type ?? "checking",
+                request.Color ?? "#0ea5e9");
             return Results.Json(createdAccount, statusCode: 201);
         });
 
-        accountsGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, AccountService accountService) =>
+        accountsGroup.MapPatch("/{id:long}", (long id, UpdateAccountRequest request, AccountService accountService) =>
         {
-            var body = await ReadJsonAsync(request);
             var updatedAccount = accountService.Update(
                 id,
-                GetString(body, "name"),
-                GetString(body, "type"),
-                GetString(body, "color"),
-                GetBoolean(body, "isArchived"));
+                request.Name,
+                request.Type,
+                request.Color,
+                request.IsArchived);
             return Results.Ok(updatedAccount);
         });
 

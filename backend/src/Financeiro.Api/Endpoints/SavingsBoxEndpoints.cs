@@ -1,5 +1,4 @@
 using Financeiro.Application;
-using static Financeiro.Api.JsonRequestHelper;
 
 namespace Financeiro.Api;
 
@@ -9,41 +8,38 @@ internal static class SavingsBoxEndpoints
     {
         var savingsBoxesGroup = apiGroup.MapGroup("/savings-boxes");
 
-        savingsBoxesGroup.MapGet("/", (HttpRequest request, SavingsBoxService savingsBoxService) =>
+        savingsBoxesGroup.MapGet("/", (bool? includeArchived, SavingsBoxService savingsBoxService) =>
         {
-            var includeArchived = request.Query["includeArchived"] == "true";
-            var (items, totalSavedCents, totalTargetCents) = savingsBoxService.List(includeArchived);
+            var (items, totalSavedCents, totalTargetCents) = savingsBoxService.List(includeArchived == true);
             return Results.Ok(new { items, totalSavedCents, totalTargetCents });
         });
 
-        savingsBoxesGroup.MapPost("/", async (HttpRequest request, SavingsBoxService savingsBoxService) =>
+        savingsBoxesGroup.MapPost("/", (CreateSavingsBoxRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var body = await ReadJsonAsync(request);
             var createdBox = savingsBoxService.Create(
-                GetString(body, "name") ?? "",
-                GetInt64(body, "targetAmountCents") ?? 0,
-                GetInt64(body, "initialAmountCents") ?? 0,
-                GetString(body, "targetMonth"),
-                GetInt64(body, "monthlyContributionCents"),
-                GetBoolean(body, "createRecurringExpense") ?? false,
-                GetString(body, "color"),
-                GetString(body, "notes"));
+                request.Name ?? "",
+                request.TargetAmountCents ?? 0,
+                request.InitialAmountCents ?? 0,
+                request.TargetMonth,
+                request.MonthlyContributionCents,
+                request.CreateRecurringExpense ?? false,
+                request.Color,
+                request.Notes);
             return Results.Json(createdBox, statusCode: 201);
         });
 
-        savingsBoxesGroup.MapPatch("/{id:long}", async (long id, HttpRequest request, SavingsBoxService savingsBoxService) =>
+        savingsBoxesGroup.MapPatch("/{id:long}", (long id, UpdateSavingsBoxRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var body = await ReadJsonAsync(request);
             var updatedBox = savingsBoxService.Update(
                 id,
-                GetString(body, "name"),
-                GetInt64(body, "targetAmountCents"),
-                body.TryGetProperty("targetMonth", out _),
-                GetString(body, "targetMonth"),
-                GetString(body, "color"),
-                body.TryGetProperty("notes", out _),
-                GetString(body, "notes"),
-                GetBoolean(body, "isArchived"));
+                request.Name,
+                request.TargetAmountCents,
+                request.TargetMonth.IsSpecified,
+                request.TargetMonth.Value,
+                request.Color,
+                request.Notes.IsSpecified,
+                request.Notes.Value,
+                request.IsArchived);
             return Results.Ok(updatedBox);
         });
 
@@ -56,16 +52,15 @@ internal static class SavingsBoxEndpoints
         savingsBoxesGroup.MapGet("/{id:long}/movements", (long id, SavingsBoxService savingsBoxService) =>
             Results.Ok(new { items = savingsBoxService.ListMovements(id) }));
 
-        savingsBoxesGroup.MapPost("/{id:long}/movements", async (long id, HttpRequest request, SavingsBoxService savingsBoxService) =>
+        savingsBoxesGroup.MapPost("/{id:long}/movements", (long id, RecordSavingsBoxMovementRequest request, SavingsBoxService savingsBoxService) =>
         {
-            var body = await ReadJsonAsync(request);
             var (box, movement) = savingsBoxService.RecordMovement(
                 id,
-                GetString(body, "type") ?? "deposit",
-                GetInt64(body, "amountCents") ?? 0,
-                GetString(body, "movementDate"),
-                GetString(body, "notes"),
-                GetBoolean(body, "createTransaction") ?? false);
+                request.Type ?? "deposit",
+                request.AmountCents ?? 0,
+                request.MovementDate,
+                request.Notes,
+                request.CreateTransaction ?? false);
             return Results.Json(new { box, movement }, statusCode: 201);
         });
     }
