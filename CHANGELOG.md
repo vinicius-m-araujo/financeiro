@@ -27,6 +27,12 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 - Removido o backend legado em Node.js/Hono (`server/`) após validação completa do backend em **.NET 10 LTS** (`backend/Financeiro.slnx`).
 
 ### Alterado
+- **Refatoração Clean Architecture & SOLID no backend .NET 10**:
+  - `Financeiro.Domain`: modelos desacoplados em `Models/` (1 modelo por arquivo).
+  - `Financeiro.Application`: portas segregadas (ISP) em `Abstractions/`, serviços isolados em `Services/` com `ReferenceValidator` compartilhado, `IRecurrenceMaterializer`/`IRecurrenceRuleUpdater` (DIP), `IBackupStorage` (removendo I/O de disco de `ImportExportService`), e `TelegramMessageFormatter` extraído de `TelegramBotService`.
+  - `Financeiro.Infrastructure`: entidades, `DatabaseInitializer`, `FinanceiroDbContext`, `SqliteDatabaseHealthCheck`, repositórios individuais em `Persistence/Repositories/`, `Backup/` (`LocalBackupStorage`), `Telegram/` e extensão `AddFinanceiroInfrastructure`/`AddFinanceiroApplication` em `DependencyInjection.cs`.
+  - `Financeiro.Api`: endpoints modulares por domínio em `Endpoints/`, `DomainErrorMiddleware`, `Configuration/AppEnv.cs`, `Background/TelegramBotBackgroundService.cs` e `Program.cs` enxuto como Composition Root.
+  - `Financeiro.Tests`: testes organizados em `Domain/`, `Application/` e `Integration/`, incluindo novos testes unitários para `TelegramMessageFormatter` e `ImportExportService` em memória.
 - Nova paleta editorial **Warm Ivory / Warm Charcoal** aplicada em todas as telas (claro e escuro): fontes **`Newsreader`** (títulos) + **`Plus Jakarta Sans`** (corpo e números `tabular-nums`), sidebar creme/carvão, card hero **Sobra prevista** em verde sólido, terracota para saídas e badges pílula âmbar para pendentes.
 - `package.json`, `AGENTS.md` e `docs/blueprint.md` atualizados para a stack **React 19 + .NET 10 LTS + EF Core SQLite**.
 - Extrato: adicionado filtro de meio de pagamento (**Todos os meios**, **Só cartões**, **Sem cartão** ou cartão específico).

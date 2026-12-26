@@ -3,10 +3,6 @@ using Financeiro.Domain;
 
 namespace Financeiro.Application;
 
-public sealed record TelegramBotConfig(
-    IReadOnlyList<string> AllowedChatIds,
-    int PollingTimeoutSec = 30);
-
 public sealed partial class TelegramBotService
 {
     private readonly ITelegramBotClient _client;
@@ -139,26 +135,25 @@ public sealed partial class TelegramBotService
 
         var command = Regex.Replace(text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0].ToLowerInvariant(), @"@\w+$", "");
 
-        if (command is "/start" or "/ajuda" or "/help")
+        switch (command)
         {
-            await _client.SendMessageAsync(chatId, BuildHelpText(), new TelegramSendOptions(ReplyToMessageId: message.MessageId), ct);
-            _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
-            return;
+            case "/start" or "/ajuda" or "/help":
+                await _client.SendMessageAsync(chatId, TelegramMessageFormatter.BuildHelpText(), new TelegramSendOptions(ReplyToMessageId: message.MessageId), ct);
+                _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
+                return;
+            case "/resumo":
+                var overview = _overviewService.GetMonthlyOverview(_clock.CurrentMonthKey());
+                await _client.SendMessageAsync(chatId, TelegramMessageFormatter.BuildSummaryText(overview.Month, overview.Summary), new TelegramSendOptions(ReplyToMessageId: message.MessageId), ct);
+                _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
+                return;
+            case "/desfazer" or "/undo":
+                await HandleUndoCommandAsync(chatId, message.MessageId, ct);
+                _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
+                return;
+            default:
+                await HandleQuickTransactionAsync(chatId, text, message, updateId, ct);
+                return;
         }
-        if (command == "/resumo")
-        {
-            await HandleSummaryAsync(chatId, message.MessageId, ct);
-            _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
-            return;
-        }
-        if (command is "/desfazer" or "/undo")
-        {
-            await HandleUndoCommandAsync(chatId, message.MessageId, ct);
-            _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
-            return;
-        }
-
-        await HandleQuickTransactionAsync(chatId, text, message, updateId, ct);
     }
 
     private async Task HandleCallbackAsync(TelegramCallbackQuery query, CancellationToken ct)
@@ -229,12 +224,11 @@ public sealed partial class TelegramBotService
             if (query.Message is not null)
             {
                 var cats = _categoryReader.List();
-                if (updated.CreditCardId.HasValue)
-                {
-                    await _client.EditMessageTextAsync(chatId, query.Message.MessageId, BuildTxMessage(updated, cats, "month"), new TelegramSendOptions(BuildMonthKeyboard(updated)), ct);
-                    return;
-                }
-                await _client.EditMessageTextAsync(chatId, query.Message.MessageId, BuildTxMessage(updated, cats, "category"), new TelegramSendOptions(BuildCategoryKeyboard(updated, cats)), ct);
+                var nextStep = updated.CreditCardId.HasValue ? "month" : "category";
+                var keyboard = updated.CreditCardId.HasValue
+                    ? TelegramMessageFormatter.BuildMonthKeyboard(updated)
+                    : TelegramMessageFormatter.BuildCategoryKeyboard(updated, cats);
+                await _client.EditMessageTextAsync(chatId, query.Message.MessageId, FormatTx(updated, cats, nextStep), new TelegramSendOptions(keyboard), ct);
             }
         }
         catch (DomainError ex)
@@ -252,7 +246,8 @@ public sealed partial class TelegramBotService
             if (query.Message is not null)
             {
                 var cats = _categoryReader.List();
-                await _client.EditMessageTextAsync(chatId, query.Message.MessageId, BuildTxMessage(updated, cats, "category"), new TelegramSendOptions(BuildCategoryKeyboard(updated, cats)), ct);
+                await _client.EditMessageTextAsync(chatId, query.Message.MessageId, FormatTx(updated, cats, "category"),
+                    new TelegramSendOptions(TelegramMessageFormatter.BuildCategoryKeyboard(updated, cats)), ct);
             }
         }
         catch (DomainError ex)
@@ -271,7 +266,8 @@ public sealed partial class TelegramBotService
             await _client.AnswerCallbackQueryAsync(query.Id, $"Categoria: {catName}", ct);
             if (query.Message is not null)
             {
-                var text = $"{BuildTxMessage(updated, cats, "done")}\n\n{BuildHealthSummary(updated.CompetenceMonth)}";
+                var summary = _overviewService.GetMonthlyOverview(updated.CompetenceMonth).Summary;
+                var text = $"{FormatTx(updated, cats, "done")}\n\n{TelegramMessageFormatter.BuildHealthSummaryText(updated.CompetenceMonth, summary)}";
                 await _client.EditMessageTextAsync(chatId, query.Message.MessageId, text, null, ct);
             }
         }
@@ -298,6 +294,7 @@ public sealed partial class TelegramBotService
             await _client.SendMessageAsync(chatId, "Não há nenhum lançamento recente nesta sessão para desfazer.", new TelegramSendOptions(ReplyToMessageId: replyToMessageId), ct);
             return;
         }
+
         try
         {
             PerformUndo(last.Kind, last.Id);
@@ -308,25 +305,6 @@ public sealed partial class TelegramBotService
         {
             await _client.SendMessageAsync(chatId, $"⚠️ {ex.Message}", new TelegramSendOptions(ReplyToMessageId: replyToMessageId), ct);
         }
-    }
-
-    private async Task HandleSummaryAsync(string chatId, long replyToMessageId, CancellationToken ct)
-    {
-        var overview = _overviewService.GetMonthlyOverview(_clock.CurrentMonthKey());
-        var s = overview.Summary;
-        var text = string.Join('\n',
-            $"📊 Resumo de {overview.Month}",
-            "",
-            "Realizado (pago/recebido):",
-            $"• Entradas: {Money.FormatCentsBrl(s.RealizedIncomeCents)}",
-            $"• Saídas: {Money.FormatCentsBrl(s.RealizedExpenseCents)}",
-            $"• Sobra: {Money.FormatCentsBrl(s.RealizedBalanceCents)}",
-            "",
-            "Projetado (inclui pendentes):",
-            $"• Entradas: {Money.FormatCentsBrl(s.ProjectedIncomeCents)}",
-            $"• Saídas: {Money.FormatCentsBrl(s.ProjectedExpenseCents)}",
-            $"• Sobra: {Money.FormatCentsBrl(s.ProjectedBalanceCents)}");
-        await _client.SendMessageAsync(chatId, text, new TelegramSendOptions(ReplyToMessageId: replyToMessageId), ct);
     }
 
     private async Task HandleQuickTransactionAsync(string chatId, string text, TelegramMessage message, long updateId, CancellationToken ct)
@@ -345,60 +323,13 @@ public sealed partial class TelegramBotService
 
             if (parsed.RecurrenceFrequency is not null)
             {
-                var startMonth = card is not null
-                    ? CreditCardLogic.CalculateInvoiceMonth(parsed.TransactionDate, card.ClosingDay)
-                    : Dates.MonthKeyFromDate(parsed.TransactionDate);
-                var dayOfMonth = int.Parse(parsed.TransactionDate.Substring(8, 2));
-
-                var rule = _recService.Create(
-                    parsed.Description, parsed.Type, parsed.AmountCents, parsed.RecurrenceFrequency,
-                    dayOfMonth, parsed.CategoryId, parsed.AccountId, parsed.CreditCardId, startMonth, null, parsed.Status);
-
-                _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
-                var freqLabel = parsed.RecurrenceFrequency == "yearly" ? "Anual" : "Mensal";
-                _lastAction[chatId] = ("rec", rule.Id, $"{parsed.Description} ({freqLabel.ToLowerInvariant()})");
-
-                var msg = string.Join('\n', new[]
-                {
-                    $"🔁 Recorrência criada ({freqLabel})",
-                    $"• Descrição: {parsed.Description}",
-                    $"• Valor: {Money.FormatCentsBrl(parsed.AmountCents)}",
-                    $"• Categoria: {catName}",
-                    card is not null ? $"• Cartão: {card.Name}" : acc is not null ? $"• Conta: {acc.Name}" : null,
-                    $"• Início: {startMonth} (dia {dayOfMonth})",
-                    $"• Status inicial: {(parsed.Status == "paid" ? "Pago" : "Pendente")}"
-                }.Where(l => l is not null));
-
-                await _client.SendMessageAsync(chatId, msg, new TelegramSendOptions(
-                    new TelegramInlineKeyboard([[new TelegramInlineButton("↩️ Desfazer", $"undo:rec:{rule.Id}")]]),
-                    message.MessageId), ct);
+                await CreateRecurrenceFromParsedAsync(chatId, message, updateId, parsed, catName, card, acc, ct);
                 return;
             }
 
             if (parsed.InstallmentCount > 1)
             {
-                var (group, txs) = _instService.CreatePurchase(
-                    parsed.Description, parsed.AmountCents, parsed.InstallmentCount, parsed.TransactionDate,
-                    creditCardId: parsed.CreditCardId, accountId: parsed.AccountId, categoryId: parsed.CategoryId, source: "telegram");
-
-                _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
-                _lastAction[chatId] = ("group", group.Id, $"{parsed.Description} ({parsed.InstallmentCount}x)");
-                var first = txs[0];
-
-                var msg = string.Join('\n', new[]
-                {
-                    $"✅ Parcelamento lançado ({parsed.InstallmentCount}x)",
-                    $"• Descrição: {parsed.Description}",
-                    $"• Total: {Money.FormatCentsBrl(parsed.AmountCents)}",
-                    $"• 1ª parcela: {Money.FormatCentsBrl(first.AmountCents)} ({first.CompetenceMonth})",
-                    $"• Categoria: {catName}",
-                    card is not null ? $"• Cartão: {card.Name}" : acc is not null ? $"• Conta: {acc.Name}" : null,
-                    $"• Data: {FormatDateBr(parsed.TransactionDate)}"
-                }.Where(l => l is not null));
-
-                await _client.SendMessageAsync(chatId, msg, new TelegramSendOptions(
-                    new TelegramInlineKeyboard([[new TelegramInlineButton("↩️ Desfazer", $"undo:group:{group.Id}")]]),
-                    message.MessageId), ct);
+                await CreateInstallmentFromParsedAsync(chatId, message, updateId, parsed, catName, card, acc, ct);
                 return;
             }
 
@@ -409,8 +340,8 @@ public sealed partial class TelegramBotService
             _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
             _lastAction[chatId] = ("tx", created.Id, $"{parsed.Description} ({Money.FormatCentsBrl(parsed.AmountCents)})");
 
-            await _client.SendMessageAsync(chatId, BuildTxMessage(created, categories, "status"),
-                new TelegramSendOptions(BuildStatusKeyboard(created), message.MessageId), ct);
+            await _client.SendMessageAsync(chatId, FormatTx(created, categories, "status"),
+                new TelegramSendOptions(TelegramMessageFormatter.BuildStatusKeyboard(created), message.MessageId), ct);
         }
         catch (DomainError ex)
         {
@@ -419,116 +350,71 @@ public sealed partial class TelegramBotService
         }
     }
 
-    private string BuildTxMessage(TransactionRecord tx, List<CategoryRecord> categories, string step)
+    private async Task CreateRecurrenceFromParsedAsync(
+        string chatId, TelegramMessage message, long updateId, ParsedQuickMessage parsed,
+        string catName, CreditCardRecord? card, AccountRecord? acc, CancellationToken ct)
     {
-        var catName = categories.FirstOrDefault(c => c.Id == tx.CategoryId)?.Name ?? "Sem categoria";
+        var startMonth = card is not null
+            ? CreditCardLogic.CalculateInvoiceMonth(parsed.TransactionDate, card.ClosingDay)
+            : Dates.MonthKeyFromDate(parsed.TransactionDate);
+        var dayOfMonth = int.Parse(parsed.TransactionDate.Substring(8, 2));
+
+        var rule = _recService.Create(
+            parsed.Description, parsed.Type, parsed.AmountCents, parsed.RecurrenceFrequency!,
+            dayOfMonth, parsed.CategoryId, parsed.AccountId, parsed.CreditCardId, startMonth, null, parsed.Status);
+
+        _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
+        var freqLabel = parsed.RecurrenceFrequency == "yearly" ? "Anual" : "Mensal";
+        _lastAction[chatId] = ("rec", rule.Id, $"{parsed.Description} ({freqLabel.ToLowerInvariant()})");
+
+        var msg = string.Join('\n', new[]
+        {
+            $"🔁 Recorrência criada ({freqLabel})",
+            $"• Descrição: {parsed.Description}",
+            $"• Valor: {Money.FormatCentsBrl(parsed.AmountCents)}",
+            $"• Categoria: {catName}",
+            card is not null ? $"• Cartão: {card.Name}" : acc is not null ? $"• Conta: {acc.Name}" : null,
+            $"• Início: {startMonth} (dia {dayOfMonth})",
+            $"• Status inicial: {(parsed.Status == "paid" ? "Pago" : "Pendente")}"
+        }.Where(l => l is not null));
+
+        await _client.SendMessageAsync(chatId, msg,
+            new TelegramSendOptions(TelegramMessageFormatter.BuildUndoKeyboard("rec", rule.Id), message.MessageId), ct);
+    }
+
+    private async Task CreateInstallmentFromParsedAsync(
+        string chatId, TelegramMessage message, long updateId, ParsedQuickMessage parsed,
+        string catName, CreditCardRecord? card, AccountRecord? acc, CancellationToken ct)
+    {
+        var (group, txs) = _instService.CreatePurchase(
+            parsed.Description, parsed.AmountCents, parsed.InstallmentCount, parsed.TransactionDate,
+            creditCardId: parsed.CreditCardId, accountId: parsed.AccountId, categoryId: parsed.CategoryId, source: "telegram");
+
+        _stateRepo?.MarkMessageProcessed(chatId, message.MessageId, updateId);
+        _lastAction[chatId] = ("group", group.Id, $"{parsed.Description} ({parsed.InstallmentCount}x)");
+        var first = txs[0];
+
+        var msg = string.Join('\n', new[]
+        {
+            $"✅ Parcelamento lançado ({parsed.InstallmentCount}x)",
+            $"• Descrição: {parsed.Description}",
+            $"• Total: {Money.FormatCentsBrl(parsed.AmountCents)}",
+            $"• 1ª parcela: {Money.FormatCentsBrl(first.AmountCents)} ({first.CompetenceMonth})",
+            $"• Categoria: {catName}",
+            card is not null ? $"• Cartão: {card.Name}" : acc is not null ? $"• Conta: {acc.Name}" : null,
+            $"• Data: {TelegramMessageFormatter.FormatDateBr(parsed.TransactionDate)}"
+        }.Where(l => l is not null));
+
+        await _client.SendMessageAsync(chatId, msg,
+            new TelegramSendOptions(TelegramMessageFormatter.BuildUndoKeyboard("group", group.Id), message.MessageId), ct);
+    }
+
+    private string FormatTx(TransactionRecord tx, IReadOnlyList<CategoryRecord> categories, string step)
+    {
         var cardName = tx.CreditCardId.HasValue ? _cardReader.FindById(tx.CreditCardId.Value)?.Name : null;
         var accName = tx.AccountId.HasValue ? _accountReader.FindById(tx.AccountId.Value)?.Name : null;
-        var label = tx.Type == "income" ? "Entrada lançada" : "Despesa lançada";
-        var statusLabel = tx.Status == "paid" ? "Pago" : "Pendente";
-
-        string? prompt = step switch
-        {
-            "status" => tx.Type == "expense" ? "Foi pago ou não?" : "Já foi recebido?",
-            "month" => "Em qual fatura entra (esse mês ou mês que vem)?",
-            "category" => "Agora escolha a categoria:",
-            _ => null
-        };
-
-        var lines = new List<string?>
-        {
-            $"✅ {label}",
-            $"• Descrição: {tx.Description}",
-            $"• Valor: {Money.FormatCentsBrl(tx.AmountCents)}",
-            $"• Categoria: {catName}",
-            cardName is not null ? $"• Cartão: {cardName}" : accName is not null ? $"• Conta: {accName}" : null,
-            $"• Data: {FormatDateBr(tx.TransactionDate)} (comp. {tx.CompetenceMonth})",
-            $"• Status: {statusLabel}"
-        };
-
-        if (prompt is not null)
-        {
-            lines.Add("");
-            lines.Add(prompt);
-        }
-        return string.Join('\n', lines.Where(l => l is not null));
+        return TelegramMessageFormatter.BuildTransactionMessage(tx, categories, cardName, accName, step);
     }
-
-    private static TelegramInlineKeyboard BuildStatusKeyboard(TransactionRecord tx) => new([
-        [
-            new TelegramInlineButton("✅ Pago", $"status:tx:{tx.Id}:paid"),
-            new TelegramInlineButton("⏳ Pendente", $"status:tx:{tx.Id}:pending")
-        ],
-        [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]
-    ]);
-
-    private static TelegramInlineKeyboard BuildMonthKeyboard(TransactionRecord tx)
-    {
-        var thisMonth = Dates.MonthKeyFromDate(tx.TransactionDate);
-        var nextMonth = Dates.AddMonths(thisMonth, 1);
-        return new([
-            [
-                new TelegramInlineButton($"{(tx.CompetenceMonth == thisMonth ? "✓ " : "")}📅 Esse mês ({thisMonth})", $"month:tx:{tx.Id}:{thisMonth}"),
-                new TelegramInlineButton($"{(tx.CompetenceMonth == nextMonth ? "✓ " : "")}➡️ Mês que vem ({nextMonth})", $"month:tx:{tx.Id}:{nextMonth}")
-            ],
-            [new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]
-        ]);
-    }
-
-    private static TelegramInlineKeyboard BuildCategoryKeyboard(TransactionRecord tx, List<CategoryRecord> categories)
-    {
-        var compatible = categories.Where(c => c.Type == "both" || c.Type == tx.Type).ToList();
-        var rows = new List<List<TelegramInlineButton>>();
-        for (var i = 0; i < compatible.Count; i += 2)
-        {
-            rows.Add(compatible.Skip(i).Take(2)
-                .Select(c => new TelegramInlineButton($"{(tx.CategoryId == c.Id ? "✓ " : "")}{c.Name}", $"cat:tx:{tx.Id}:{c.Id}"))
-                .ToList());
-        }
-        rows.Add([new TelegramInlineButton("↩️ Desfazer", $"undo:tx:{tx.Id}")]);
-        return new(rows);
-    }
-
-    private string BuildHealthSummary(string month)
-    {
-        var s = _overviewService.GetMonthlyOverview(month).Summary;
-        var health = s.ProjectedBalanceCents < 0
-            ? "🔴 Alerta: projeção do mês está no negativo."
-            : s.ProjectedIncomeCents > 0 && (double)s.ProjectedBalanceCents / s.ProjectedIncomeCents >= 0.2
-                ? "🟢 Saudável: boa folga projetada no mês."
-                : "🟡 Atenção: margem apertada no mês.";
-
-        return string.Join('\n',
-            $"🩺 Saúde financeira ({month})",
-            health,
-            $"• Sobra realizada: {Money.FormatCentsBrl(s.RealizedBalanceCents)}",
-            $"• Sobra projetada: {Money.FormatCentsBrl(s.ProjectedBalanceCents)}",
-            $"• Saídas projetadas: {Money.FormatCentsBrl(s.ProjectedExpenseCents)}",
-            "",
-            "Se precisar remover, use /desfazer.");
-    }
-
-    private static string FormatDateBr(string dateKey) =>
-        $"{dateKey.Substring(8, 2)}/{dateKey.Substring(5, 2)}/{dateKey[..4]}";
-
-    private static string BuildHelpText() => string.Join('\n',
-        "💸 Controle Financeiro — Bot Local",
-        "",
-        "Envie uma mensagem curta para registrar um lançamento:",
-        "• almoço 35,90",
-        "• uber 24,50 nubank",
-        "• notebook 3000 10x inter",
-        "• netflix 55,90 mensal nubank",
-        "• seguro 1200 anual",
-        "• recebi salário 5000",
-        "• mercado ontem 182,40",
-        "• aluguel 1500 pendente",
-        "• farmácia 48,90 12/12",
-        "",
-        "Comandos:",
-        "/resumo — entradas, saídas e sobra do mês atual",
-        "/desfazer — remove o último lançamento enviado",
-        "/ajuda — exibe esta mensagem");
 
     private sealed class DirectPollingSource(ITelegramBotClient client) : ITelegramUpdateSource
     {
