@@ -2,9 +2,35 @@
 
 Controle financeiro pessoal mensal rodando localmente em um único container Docker.
 
-- **Backend**: Node.js + Hono + Drizzle ORM + SQLite
-- **Frontend**: React + Vite + Tailwind CSS (servido pelo próprio backend em produção)
+- **Backend (`backend/`)**: **.NET 10 LTS**, C#, ASP.NET Core Minimal APIs, EF Core SQLite (modo WAL) e testes **xUnit**
+- **Frontend (`client/`)**: **React 19**, TypeScript, Vite, Tailwind CSS v4 e Lucide Icons (servido pelo próprio backend em produção)
 - **Especificação**: veja [docs/blueprint.md](docs/blueprint.md)
+- **Diretrizes de arquitetura**: veja [AGENTS.md](AGENTS.md)
+- **Histórico de mudanças**: veja [CHANGELOG.md](CHANGELOG.md)
+
+## Arquitetura do Backend (Clean Architecture + SOLID)
+
+```text
+backend/
+├── Financeiro.slnx
+├── src/
+│   ├── Financeiro.Domain/         # Modelos, erros de domínio e regras puras (zero dependências externas)
+│   ├── Financeiro.Application/    # Abstractions (ports/ISP), Services e TelegramBotService
+│   ├── Financeiro.Infrastructure/ # EF Core DbContext, repositórios SQLite, Backup local e clientes HTTP
+│   └── Financeiro.Api/            # Program.cs (Composition Root), DTOs tipados (PatchValue<T>), Endpoints modulares e Middleware
+└── tests/
+    └── Financeiro.Tests/          # Testes xUnit separados em Domain/, Application/, Api/ e Integration/
+```
+
+## Principais Funcionalidades
+
+- **Lançamentos mensais** com visão **Realizado vs Projetado**, categorias personalizadas e contas
+- **Cartões de crédito** com fechamento/vencimento automático, compras parceladas em centavos inteiros e pagamento rápido de fatura
+- **Recorrências & Projeção 6–12 meses** com materialização idempotente no mês
+- **Planos de futuras compras** com simulação e conversão em lançamento ou parcelamento real
+- **Caixinhas de metas / Reserva de emergência** com depósitos/resgates atômicos e aporte recorrente opcional
+- **Importação/Exportação CSV** e backups automáticos/manuais do SQLite em `./data/backups/`
+- **Bot do Telegram opcional** (long polling local ou fila via Google Apps Script) para lançamentos rápidos
 
 ## Rodar com Docker (Produção local)
 
@@ -23,4 +49,12 @@ npm run dev
 ```
 
 - Frontend (Vite): `http://localhost:5173` (com proxy `/api` para o backend)
-- Backend (Hono): `http://localhost:3000`
+- Backend (.NET 10): `http://localhost:3000`
+
+## Comandos Úteis
+
+```bash
+npm run typecheck   # Valida TypeScript (client) e compila backend/Financeiro.slnx
+npm test            # Executa os testes xUnit
+npm run build       # Gera client/dist e compila o backend em Release
+```
