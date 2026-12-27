@@ -2,7 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetchAccounts } from '../api/accounts';
 import { fetchCategories } from '../api/categories';
 import { fetchCreditCards } from '../api/credit-cards';
-import { fetchInstallmentGroups, type InstallmentGroup } from '../api/installments';
+import {
+  fetchInstallmentSuggestions,
+  fetchInstallmentsOverview,
+  type InstallmentGroup,
+  type InstallmentGroupSummary,
+  type InstallmentSuggestionsResponse,
+} from '../api/installments';
 import { fetchHealth, fetchOverview } from '../api/overview';
 import { fetchProjection, type MonthlyProjectionPoint } from '../api/projection';
 import { fetchPurchasePlans, type PurchasePlan } from '../api/purchase-plans';
@@ -25,6 +31,9 @@ export function useMonthlyData(month: string) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cards, setCards] = useState<CreditCard[]>([]);
   const [installmentGroups, setInstallmentGroups] = useState<InstallmentGroup[]>([]);
+  const [installmentSummaries, setInstallmentSummaries] = useState<InstallmentGroupSummary[]>([]);
+  const [installmentSuggestions, setInstallmentSuggestions] =
+    useState<InstallmentSuggestionsResponse | null>(null);
   const [projection6m, setProjection6m] = useState<MonthlyProjectionPoint[]>([]);
   const [plans, setPlans] = useState<PurchasePlan[]>([]);
   const [savingsBoxes, setSavingsBoxes] = useState<SavingsBoxesResponse>({
@@ -47,6 +56,7 @@ export function useMonthlyData(month: string) {
         accData,
         cardData,
         instData,
+        suggestionsData,
         projData,
         plansData,
         savingsData,
@@ -57,7 +67,8 @@ export function useMonthlyData(month: string) {
         fetchCategories(),
         fetchAccounts(),
         fetchCreditCards(),
-        fetchInstallmentGroups(),
+        fetchInstallmentsOverview(month),
+        fetchInstallmentSuggestions(month),
         fetchProjection(month, 6),
         fetchPurchasePlans(),
         fetchSavingsBoxes(),
@@ -68,7 +79,9 @@ export function useMonthlyData(month: string) {
       setCategories(catData);
       setAccounts(accData);
       setCards(cardData);
-      setInstallmentGroups(instData);
+      setInstallmentGroups(instData.items);
+      setInstallmentSummaries(instData.summaries);
+      setInstallmentSuggestions(suggestionsData);
       setProjection6m(projData.points);
       setPlans(plansData);
       setSavingsBoxes(savingsData);
@@ -91,6 +104,8 @@ export function useMonthlyData(month: string) {
     accounts,
     cards,
     installmentGroups,
+    installmentSummaries,
+    installmentSuggestions,
     projection6m,
     plans,
     savingsBoxes,

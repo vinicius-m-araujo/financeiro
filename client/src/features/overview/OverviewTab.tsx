@@ -2,17 +2,15 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
-  Clock,
-  CreditCard as CreditCardIcon,
   Eye,
   EyeOff,
-  PiggyBank,
   Plus,
   ReceiptText,
-  Repeat,
-  ShoppingBag,
 } from 'lucide-react';
+import type {
+  InstallmentAdvanceSuggestion,
+  InstallmentSuggestionsResponse,
+} from '../../api/installments';
 import type { MonthlyProjectionPoint } from '../../api/projection';
 import type { PurchasePlan } from '../../api/purchase-plans';
 import type { SavingsBoxesResponse } from '../../api/savings-boxes';
@@ -28,7 +26,6 @@ import type { NavId } from '../../components/Shell';
 import { EmptyState } from '../../components/EmptyState';
 import { MoneyValue } from '../../components/MoneyValue';
 import {
-  formatDateBr,
   formatMonthLabel,
   formatShortMonthLabel,
   getGreeting,
@@ -47,6 +44,8 @@ interface OverviewTabProps {
   projection6m: MonthlyProjectionPoint[];
   plans: PurchasePlan[];
   savingsBoxes?: SavingsBoxesResponse;
+  installmentSuggestions?: InstallmentSuggestionsResponse | null;
+  onAdvanceSuggestion?: (suggestion: InstallmentAdvanceSuggestion) => void;
   onNewTransaction: (presetType?: TransactionType, presetRecurring?: boolean) => void;
   onToggleStatus: (tx: Transaction) => Promise<void>;
   onNavigate: (tab: NavId) => void;
@@ -60,18 +59,12 @@ export function OverviewTab({
   overview,
   transactions,
   categories,
-  accounts,
-  cards,
   projection6m,
   plans,
-  savingsBoxes,
   onNewTransaction,
-  onToggleStatus,
   onNavigate,
 }: OverviewTabProps) {
   const categoryMap = new Map(categories.map((cat) => [cat.id, cat]));
-  const accountMap = new Map(accounts.map((acc) => [acc.id, acc]));
-  const cardMap = new Map(cards.map((card) => [card.id, card]));
 
   const summary = overview?.summary;
   const projectedBalance = summary?.projectedBalanceCents ?? 0;
@@ -110,8 +103,6 @@ export function OverviewTab({
     1,
     ...projection6m.flatMap((p) => [p.totalIncomeCents, p.totalExpenseCents]),
   );
-
-  const recentFeed = transactions.slice(0, 7);
 
   return (
     <div className="space-y-6">
@@ -288,12 +279,12 @@ export function OverviewTab({
         </button>
       </section>
 
-      {/* Quick Actions Bar estilo Monetis */}
+      {/* Ações rápidas principais */}
       <section aria-label="Ações rápidas" className="flex flex-wrap gap-2.5 py-1">
         <button
           type="button"
           onClick={() => onNewTransaction('expense')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
+          className="m-card inline-flex min-h-[42px] shrink-0 items-center gap-2 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-colors hover:text-[var(--m-primary)]"
         >
           <ArrowUpRight className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
           <span>Registrar saída</span>
@@ -302,67 +293,12 @@ export function OverviewTab({
         <button
           type="button"
           onClick={() => onNewTransaction('income')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
+          className="m-card inline-flex min-h-[42px] shrink-0 items-center gap-2 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-colors hover:text-[var(--m-primary)]"
         >
           <ArrowDownLeft className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
           <span>Registrar entrada</span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => onNewTransaction('expense', true)}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
-        >
-          <Repeat className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-          <span>Gasto recorrente</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('cards')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
-        >
-          <CreditCardIcon className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-          <span>Cartões &amp; Parcelas</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('plans')}
-          className="m-card inline-flex min-h-[44px] shrink-0 items-center gap-2.5 px-4 text-sm font-medium text-[var(--m-text-secondary)] transition-transform hover:-translate-y-0.5 hover:text-[var(--m-primary)]"
-        >
-          <ShoppingBag className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-          <span>Planos de compras</span>
-        </button>
       </section>
-
-      {savingsBoxes && savingsBoxes.items.length > 0 && (
-        <button
-          type="button"
-          onClick={() => onNavigate('goals')}
-          className="m-card flex w-full flex-wrap items-center justify-between gap-4 p-4 text-left transition-transform hover:-translate-y-0.5 sm:px-5"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--m-primary)]/12 text-[var(--m-primary)]">
-              <PiggyBank className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Caixinhas de metas</p>
-              <p className="text-xs text-[var(--m-text-secondary)]">
-                {savingsBoxes.items.filter((b) => !b.isArchived).length} ativa(s) ·
-                Acumulado:{' '}
-                <strong className="text-[var(--m-text)]">
-                  <MoneyValue cents={savingsBoxes.totalSavedCents} hidden={isPrivate} />
-                </strong>{' '}
-                de <MoneyValue cents={savingsBoxes.totalTargetCents} hidden={isPrivate} />
-              </p>
-            </div>
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--m-primary)]">
-            Gerenciar caixinhas <ArrowRight className="h-3.5 w-3.5" />
-          </span>
-        </button>
-      )}
 
       {/* Duas Colunas: Fluxo dos Próximos 6 Meses (HTML/CSS puro) + Gastos por Categoria */}
       <div className="grid gap-4 lg:grid-cols-3">
@@ -539,152 +475,6 @@ export function OverviewTab({
           )}
         </section>
       </div>
-
-      {/* Histórico Recente do Mês (estilo Extrato Monetis) */}
-      <section className="m-card p-5 sm:p-6">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-brand text-base font-semibold">Movimentações do mês</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate('transactions')}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--m-primary)] hover:underline"
-          >
-            Extrato completo ({transactions.length})
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {loading ? (
-          <div className="space-y-3">
-            <div className="m-skeleton h-14 w-full" />
-            <div className="m-skeleton h-14 w-full" />
-            <div className="m-skeleton h-14 w-full" />
-          </div>
-        ) : recentFeed.length === 0 ? (
-          <EmptyState
-            icon={ReceiptText}
-            title="Nenhum lançamento neste mês"
-            description="Registre sua primeira entrada ou despesa para começar a acompanhar o mês."
-            action={
-              <button
-                type="button"
-                onClick={() => onNewTransaction('expense')}
-                className="m-btn-primary"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Registrar primeiro lançamento
-              </button>
-            }
-          />
-        ) : (
-          <ul className="divide-y" style={{ borderColor: 'var(--m-border)' }}>
-            {recentFeed.map((tx) => {
-              const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
-              const acc = tx.accountId ? accountMap.get(tx.accountId) : undefined;
-              const card = tx.creditCardId ? cardMap.get(tx.creditCardId) : undefined;
-
-              return (
-                <li
-                  key={tx.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
-                  style={{ borderColor: 'var(--m-border)' }}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                      style={{
-                        backgroundColor: 'var(--m-surface-subtle)',
-                        color:
-                          tx.type === 'income' ? 'var(--app-income)' : 'var(--app-expense)',
-                      }}
-                      aria-hidden="true"
-                    >
-                      {tx.type === 'income' ? (
-                        <ArrowDownLeft className="h-4 w-4" />
-                      ) : card ? (
-                        <CreditCardIcon className="h-4 w-4" />
-                      ) : (
-                        <ArrowUpRight className="h-4 w-4" />
-                      )}
-                    </span>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-medium">
-                          {tx.description}
-                          {tx.installmentNumber && tx.installmentCount
-                            ? ` (${tx.installmentNumber}/${tx.installmentCount})`
-                            : ''}
-                        </p>
-                        {(tx.recurringRuleId !== null || tx.source === 'recurring') && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                            style={{
-                              backgroundColor: 'var(--m-surface-subtle)',
-                              color: 'var(--m-primary)',
-                            }}
-                          >
-                            <Repeat className="h-2.5 w-2.5" aria-hidden="true" />
-                            Recorrente
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[var(--m-text-secondary)]">
-                        {formatDateBr(tx.transactionDate)}
-                        {cat ? ` · ${cat.name}` : ''}
-                        {card ? ` · ${card.name}` : acc ? ` · ${acc.name}` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => void onToggleStatus(tx)}
-                      className="inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors"
-                      style={{
-                        backgroundColor:
-                          tx.status === 'paid'
-                            ? 'var(--m-primary-container)'
-                            : 'var(--app-pending-bg)',
-                        color:
-                          tx.status === 'paid' ? 'var(--app-paid-fg)' : 'var(--app-pending)',
-                      }}
-                      title="Alternar status pago/pendente"
-                    >
-                      {tx.status === 'paid' ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          {tx.type === 'income' ? 'Recebido' : 'Pago'}
-                        </>
-                      ) : (
-                        <>
-                          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          Pendente
-                        </>
-                      )}
-                    </button>
-
-                    <span
-                      className={`text-sm font-semibold ${
-                        tx.type === 'income'
-                          ? 'text-[var(--app-income)]'
-                          : 'text-[var(--app-expense)]'
-                      }`}
-                    >
-                      <MoneyValue
-                        cents={tx.type === 'income' ? tx.amountCents : -tx.amountCents}
-                        signed
-                        hidden={isPrivate}
-                      />
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

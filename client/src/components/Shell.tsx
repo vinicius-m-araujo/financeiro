@@ -1,20 +1,18 @@
 import {
   CalendarRange,
-  Check,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Database,
-  Download,
-  Eye,
-  EyeOff,
   LayoutDashboard,
   Moon,
   PiggyBank,
   ReceiptText,
+  Settings,
   ShoppingBag,
-  SlidersHorizontal,
   Sun,
+  Tags,
+  Target,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatMonthLabel, shiftMonth } from '../lib/format';
@@ -25,8 +23,10 @@ export type NavId =
   | 'cards'
   | 'plans'
   | 'goals'
+  | 'annual'
   | 'projection'
-  | 'categories';
+  | 'categories'
+  | 'settings';
 
 interface ShellProps {
   activeTab: NavId;
@@ -35,10 +35,6 @@ interface ShellProps {
   onChangeMonth: (nextMonth: string) => void;
   dark: boolean;
   onToggleTheme: () => void;
-  isPrivate: boolean;
-  onTogglePrivacy: () => void;
-  onQuickBackup: () => void;
-  backupStatus?: 'idle' | 'saving' | 'saved';
   dbConnected: boolean;
   children: ReactNode;
 }
@@ -49,16 +45,18 @@ const DESKTOP_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDashboar
   { id: 'cards', label: 'Cartões', icon: CreditCard },
   { id: 'plans', label: 'Planos', icon: ShoppingBag },
   { id: 'goals', label: 'Caixinhas', icon: PiggyBank },
+  { id: 'annual', label: 'Plano anual', icon: Target },
   { id: 'projection', label: 'Projeção', icon: CalendarRange },
-  { id: 'categories', label: 'Categorias & dados', icon: SlidersHorizontal },
+  { id: 'categories', label: 'Categorias & contas', icon: Tags },
+  { id: 'settings', label: 'Configurações', icon: Settings },
 ];
 
 const MOBILE_BOTTOM_NAV: Array<{ id: NavId; label: string; icon: typeof LayoutDashboard }> = [
   { id: 'overview', label: 'Início', icon: LayoutDashboard },
   { id: 'transactions', label: 'Extrato', icon: ReceiptText },
   { id: 'cards', label: 'Cartões', icon: CreditCard },
-  { id: 'plans', label: 'Planos', icon: ShoppingBag },
   { id: 'goals', label: 'Caixinhas', icon: PiggyBank },
+  { id: 'annual', label: 'Anual', icon: Target },
   { id: 'projection', label: 'Projeção', icon: CalendarRange },
 ];
 
@@ -69,10 +67,6 @@ export function Shell({
   onChangeMonth,
   dark,
   onToggleTheme,
-  isPrivate,
-  onTogglePrivacy,
-  onQuickBackup,
-  backupStatus = 'idle',
   dbConnected,
   children,
 }: ShellProps) {
@@ -177,40 +171,6 @@ export function Shell({
         >
           <button
             type="button"
-            onClick={onQuickBackup}
-            disabled={backupStatus === 'saving'}
-            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)] disabled:opacity-60"
-          >
-            {backupStatus === 'saved' ? (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>
-              {backupStatus === 'saving'
-                ? 'Gerando backup...'
-                : backupStatus === 'saved'
-                  ? 'Backup salvo!'
-                  : 'Fazer backup'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onTogglePrivacy}
-            aria-pressed={isPrivate}
-            className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)]"
-          >
-            {isPrivate ? (
-              <EyeOff className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Eye className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{isPrivate ? 'Mostrar valores' : 'Ocultar valores'}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={onToggleTheme}
             className="flex min-h-[44px] items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium hover:bg-[var(--m-sidebar-pill-bg)]"
           >
@@ -274,32 +234,6 @@ export function Shell({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={onQuickBackup}
-            disabled={backupStatus === 'saving'}
-            aria-label="Fazer backup"
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:bg-[var(--m-surface-card-hover)]"
-          >
-            {backupStatus === 'saved' ? (
-              <Check className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePrivacy}
-            aria-label={isPrivate ? 'Mostrar valores' : 'Ocultar valores'}
-            aria-pressed={isPrivate}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:bg-[var(--m-surface-card-hover)]"
-          >
-            {isPrivate ? (
-              <EyeOff className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Eye className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-          <button
-            type="button"
             onClick={onToggleTheme}
             aria-label={dark ? 'Alternar para tema claro' : 'Alternar para tema escuro'}
             className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--m-text-secondary)] hover:bg-[var(--m-surface-card-hover)]"
@@ -313,14 +247,26 @@ export function Shell({
           <button
             type="button"
             onClick={() => onSelectTab('categories')}
-            aria-label="Categorias e CSV"
+            aria-label="Categorias e contas"
             className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-[var(--m-surface-card-hover)]"
             style={{
               color:
                 activeTab === 'categories' ? 'var(--m-primary)' : 'var(--m-text-secondary)',
             }}
           >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+            <Tags className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('settings')}
+            aria-label="Configurações"
+            className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-[var(--m-surface-card-hover)]"
+            style={{
+              color:
+                activeTab === 'settings' ? 'var(--m-primary)' : 'var(--m-text-secondary)',
+            }}
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </header>

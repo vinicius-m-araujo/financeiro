@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createCategory, type SaveCategoryPayload } from './api/categories';
 import { triggerBackupSnapshot } from './api/import-export';
-import { createInstallmentPurchase, type CreateInstallmentPayload } from './api/installments';
+import {
+  createInstallmentPurchase,
+  type CreateInstallmentPayload,
+  type InstallmentAdvanceSuggestion,
+} from './api/installments';
 import { createRecurrence, type SaveRecurrencePayload } from './api/recurrences';
 import {
   createTransaction,
@@ -13,12 +17,15 @@ import {
 import type { Transaction, TransactionType } from './api/types';
 import { ErrorToast } from './components/ErrorToast';
 import { Shell, type NavId } from './components/Shell';
+import { AnnualPlanTab } from './features/annual-plan/AnnualPlanTab';
+import { AdvanceInstallmentModal } from './features/cards/AdvanceInstallmentModal';
 import { CardsTab } from './features/cards/CardsTab';
 import { CategoriesTab } from './features/categories/CategoriesTab';
 import { SavingsBoxesTab } from './features/goals/SavingsBoxesTab';
 import { OverviewTab } from './features/overview/OverviewTab';
 import { PlansTab } from './features/plans/PlansTab';
 import { ProjectionTab } from './features/projection/ProjectionTab';
+import { SettingsTab } from './features/settings/SettingsTab';
 import { TransactionFormModal } from './features/transactions/TransactionFormModal';
 import { TransactionsTab } from './features/transactions/TransactionsTab';
 import { useMonthlyData } from './hooks/useMonthlyData';
@@ -39,6 +46,7 @@ export default function App() {
   const [presetType, setPresetType] = useState<TransactionType>('expense');
   const [presetRecurring, setPresetRecurring] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [suggestedAdvance, setSuggestedAdvance] = useState<InstallmentAdvanceSuggestion | null>(null);
   const [backupStatus, setBackupStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
 
   const {
@@ -49,6 +57,8 @@ export default function App() {
     accounts,
     cards,
     installmentGroups,
+    installmentSummaries,
+    installmentSuggestions,
     projection6m,
     plans,
     savingsBoxes,
@@ -151,11 +161,7 @@ export default function App() {
         onChangeMonth={setMonth}
         dark={dark}
         onToggleTheme={() => setDark((prev) => !prev)}
-        isPrivate={isPrivate}
-        onTogglePrivacy={() => setIsPrivate((prev) => !prev)}
-        onQuickBackup={() => void handleQuickBackup()}
-        backupStatus={backupStatus}
-        dbConnected={health?.database === 'connected'}
+        dbConnected={health?.database === 'ok'}
       >
         {activeTab === 'overview' && (
           <OverviewTab
@@ -171,6 +177,8 @@ export default function App() {
             projection6m={projection6m}
             plans={plans}
             savingsBoxes={savingsBoxes}
+            installmentSuggestions={installmentSuggestions}
+            onAdvanceSuggestion={setSuggestedAdvance}
             onNewTransaction={openNewTransaction}
             onToggleStatus={handleToggleStatus}
             onNavigate={setActiveTab}
@@ -204,6 +212,8 @@ export default function App() {
             cards={cards}
             categories={categories}
             installmentGroups={installmentGroups}
+            installmentSummaries={installmentSummaries}
+            installmentSuggestions={installmentSuggestions}
             onRefresh={reload}
             onCreateCategory={handleQuickCreateCategory}
           />
@@ -230,6 +240,10 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'annual' && (
+          <AnnualPlanTab onOpenSettings={() => setActiveTab('settings')} />
+        )}
+
         {activeTab === 'projection' && (
           <ProjectionTab
             month={month}
@@ -243,7 +257,21 @@ export default function App() {
 
         {activeTab === 'categories' && (
           <CategoriesTab
+            categories={categories}
+            accounts={accounts}
+            onRefresh={reload}
+          />
+        )}
+
+        {activeTab === 'settings' && (
+          <SettingsTab
             month={month}
+            dark={dark}
+            onToggleTheme={() => setDark((prev) => !prev)}
+            isPrivate={isPrivate}
+            onTogglePrivacy={() => setIsPrivate((prev) => !prev)}
+            onQuickBackup={() => void handleQuickBackup()}
+            backupStatus={backupStatus}
             categories={categories}
             accounts={accounts}
             cards={cards}
@@ -266,6 +294,18 @@ export default function App() {
         onSubmitInstallment={handleSaveInstallment}
         onSubmitRecurring={handleSaveRecurring}
         onCreateCategory={handleQuickCreateCategory}
+      />
+
+      <AdvanceInstallmentModal
+        open={suggestedAdvance !== null}
+        groupId={suggestedAdvance?.groupId ?? null}
+        defaultMonth={month}
+        initialCount={suggestedAdvance?.suggestedCount}
+        initialTransactionIds={suggestedAdvance?.transactionIds}
+        safeAvailableCents={installmentSuggestions?.safeAvailableCents}
+        isPrivate={isPrivate}
+        onClose={() => setSuggestedAdvance(null)}
+        onAdvanced={reload}
       />
 
       <ErrorToast message={error} onRetry={() => void reload()} />

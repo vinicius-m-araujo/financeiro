@@ -8,7 +8,18 @@ export function formatCents(cents: number): string {
 }
 
 export function centsToInputValue(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',');
+  const safeCents = Math.max(0, Math.round(cents));
+  const whole = Math.floor(safeCents / 100);
+  const frac = String(safeCents % 100).padStart(2, '0');
+  const formattedWhole = whole.toLocaleString('pt-BR');
+  return `${formattedWhole},${frac}`;
+}
+
+export function formatBrlCurrencyInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  if (!digits) return '';
+  const clamped = digits.slice(0, 15);
+  return centsToInputValue(Number(clamped));
 }
 
 export function parseBrlInputToCents(raw: string): number | null {

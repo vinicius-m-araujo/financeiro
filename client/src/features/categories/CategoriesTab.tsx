@@ -2,14 +2,11 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { createAccount, deleteAccount, updateAccount } from '../../api/accounts';
 import { createCategory, deleteCategory, updateCategory } from '../../api/categories';
-import type { Account, AccountType, Category, CategoryType, CreditCard } from '../../api/types';
-import { ImportExportPanel } from './ImportExportPanel';
+import type { Account, AccountType, Category, CategoryType } from '../../api/types';
 
 interface CategoriesTabProps {
-  month: string;
   categories: Category[];
   accounts: Account[];
-  cards: CreditCard[];
   onRefresh: () => Promise<void>;
 }
 
@@ -40,10 +37,8 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 };
 
 export function CategoriesTab({
-  month,
   categories,
   accounts,
-  cards,
   onRefresh,
 }: CategoriesTabProps) {
   const [catName, setCatName] = useState('');
@@ -118,13 +113,13 @@ export function CategoriesTab({
 
       <header>
         <p className="text-xs font-semibold uppercase tracking-wider text-[var(--m-primary)]">
-          Organização &amp; Portabilidade
+          Organização
         </p>
         <h1 className="font-brand mt-0.5 text-2xl font-bold tracking-tight">
-          Categorias, Contas &amp; CSV
+          Categorias &amp; Contas
         </h1>
         <p className="mt-0.5 text-sm text-[var(--m-text-secondary)]">
-          Personalize suas categorias, contas opcionais e importe extratos ou faça backup.
+          Personalize suas categorias e contas opcionais. Backups, CSV e Bot do Telegram ficam em Configurações.
         </p>
       </header>
 
@@ -334,14 +329,6 @@ export function CategoriesTab({
           </ul>
         </section>
       </div>
-
-      <ImportExportPanel
-        month={month}
-        categories={categories}
-        accounts={accounts}
-        cards={cards}
-        onImported={onRefresh}
-      />
     </div>
   );
 }

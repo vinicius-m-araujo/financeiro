@@ -19,6 +19,7 @@ import { Modal } from '../../components/Modal';
 import { MonthPickerField } from '../../components/MonthPickerField';
 import {
   centsToInputValue,
+  formatBrlCurrencyInput,
   formatCents,
   parseBrlInputToCents,
   previewInvoiceMonth,
@@ -79,6 +80,7 @@ export function TransactionFormModal({
   const [installmentCount, setInstallmentCount] = useState('3');
   const [paidInstallmentsCount, setPaidInstallmentsCount] = useState('0');
   const [alignPaidInPast, setAlignPaidInPast] = useState(true);
+  const [installmentAmountMode, setInstallmentAmountMode] = useState<'total' | 'installment'>('total');
 
   // Recorrência
   const [frequency, setFrequency] = useState<RecurrenceFrequency>('monthly');
@@ -120,14 +122,19 @@ export function TransactionFormModal({
       setInstallmentCount('3');
       setPaidInstallmentsCount('0');
       setAlignPaidInPast(true);
+      setInstallmentAmountMode('total');
       setFrequency('monthly');
       setEndMonth('');
     }
   }, [open, editing, defaultMonth, presetType, presetRecurring]);
 
-  const parsedTotalCents = parseBrlInputToCents(amountInput) ?? 0;
+  const parsedInputCents = parseBrlInputToCents(amountInput) ?? 0;
   const totalInstNum = Math.max(1, Number(installmentCount) || 1);
   const paidInstNum = Math.min(totalInstNum, Math.max(0, Number(paidInstallmentsCount) || 0));
+  const parsedTotalCents =
+    mode === 'installment' && installmentAmountMode === 'installment'
+      ? parsedInputCents * totalInstNum
+      : parsedInputCents;
 
   const selectedCard = creditCardId ? cards.find((c) => c.id === Number(creditCardId)) : null;
   const baseFirstMonth =
@@ -143,11 +150,15 @@ export function TransactionFormModal({
     event.preventDefault();
     setError(null);
 
-    const amountCents = parseBrlInputToCents(amountInput);
-    if (!amountCents || amountCents <= 0) {
+    const rawAmountCents = parseBrlInputToCents(amountInput);
+    if (!rawAmountCents || rawAmountCents <= 0) {
       setError('Informe um valor válido maior que zero (ex: 120,50).');
       return;
     }
+    const amountCents =
+      !editing && mode === 'installment' && installmentAmountMode === 'installment'
+        ? rawAmountCents * totalInstNum
+        : rawAmountCents;
 
     if (mode === 'installment') {
       if (!Number.isInteger(totalInstNum) || totalInstNum < 1 || totalInstNum > 120) {
@@ -342,20 +353,71 @@ export function TransactionFormModal({
           />
         </div>
 
+        {!editing && mode === 'installment' && (
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-[12px] p-1"
+            style={{ backgroundColor: 'var(--m-surface-card-hover)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInstallmentAmountMode('total')}
+              className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  installmentAmountMode === 'total' ? 'var(--m-surface-card)' : 'transparent',
+                color:
+                  installmentAmountMode === 'total'
+                    ? 'var(--m-text-primary)'
+                    : 'var(--m-text-secondary)',
+              }}
+            >
+              Informar valor total
+            </button>
+            <button
+              type="button"
+              onClick={() => setInstallmentAmountMode('installment')}
+              className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  installmentAmountMode === 'installment' ? 'var(--m-surface-card)' : 'transparent',
+                color:
+                  installmentAmountMode === 'installment'
+                    ? 'var(--m-text-primary)'
+                    : 'var(--m-text-secondary)',
+              }}
+            >
+              Informar valor da parcela
+            </button>
+          </div>
+        )}
+
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              {mode === 'installment' ? 'Valor total (R$)' : 'Valor (R$)'}
+              {mode === 'installment'
+                ? installmentAmountMode === 'installment'
+                  ? 'Valor da parcela (R$)'
+                  : 'Valor total (R$)'
+                : 'Valor (R$)'}
             </label>
-            <input
-              type="text"
-              required
-              inputMode="decimal"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="0,00"
-              className="m-input tabular-nums"
-            />
+            <div className="relative">
+              <span
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[var(--m-text-secondary)]"
+                aria-hidden="true"
+              >
+                R$
+              </span>
+              <input
+                type="text"
+                required
+                inputMode="numeric"
+                value={amountInput}
+                onChange={(e) => setAmountInput(formatBrlCurrencyInput(e.target.value))}
+                placeholder="0,00"
+                style={{ paddingLeft: '2.5rem', fontSize: '1rem' }}
+                className="m-input font-semibold tracking-tight tabular-nums"
+              />
+            </div>
           </div>
 
           {mode === 'installment' ? (
@@ -415,7 +477,9 @@ export function TransactionFormModal({
           >
             <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
               <span>
-                {totalInstNum}x de ~{formatCents(Math.round(parsedTotalCents / totalInstNum))}
+                {installmentAmountMode === 'installment'
+                  ? `${totalInstNum}x de ${formatCents(parsedInputCents)} · Total: ${formatCents(parsedTotalCents)}`
+                  : `${totalInstNum}x de ~${formatCents(Math.round(parsedTotalCents / totalInstNum))}`}
               </span>
               <span className="text-[var(--m-text-secondary)]">
                 1ª parcela: {effectiveFirstMonth} · Última:{' '}

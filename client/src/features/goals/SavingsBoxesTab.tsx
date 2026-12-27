@@ -16,6 +16,9 @@ import { MoneyValue } from '../../components/MoneyValue';
 import { MonthPickerField } from '../../components/MonthPickerField';
 import { formatDateBr, parseBrlInputToCents, todayDateKey } from '../../lib/format';
 
+type DepositMode = 'planned' | 'extra';
+const EXTRA_QUICK_AMOUNTS_CENTS = [5000, 10000, 20000, 50000];
+
 interface SavingsBoxesTabProps {
   isPrivate: boolean;
   boxes: SavingsBox[];
@@ -58,7 +61,7 @@ export function SavingsBoxesTab({
   const [targetInput, setTargetInput] = useState('');
   const [initialInput, setInitialInput] = useState('');
   const [monthlyInput, setMonthlyInput] = useState('');
-  const [createRecurring, setCreateRecurring] = useState(true);
+  const [createRecurring, setCreateRecurring] = useState(false);
   const [targetMonth, setTargetMonth] = useState('');
   const [color, setColor] = useState(BOX_COLORS[0]);
   const [notes, setNotes] = useState('');
@@ -68,9 +71,9 @@ export function SavingsBoxesTab({
   const [emMonths, setEmMonths] = useState('6');
   const [emInitial, setEmInitial] = useState('');
   const [emContribution, setEmContribution] = useState('500,00');
-  const [emCreateRecurring, setEmCreateRecurring] = useState(true);
 
   // Form aporte/resgate
+  const [depositMode, setDepositMode] = useState<DepositMode>('planned');
   const [movAmountInput, setMovAmountInput] = useState('');
   const [movDate, setMovDate] = useState(todayDateKey);
   const [movNotes, setMovNotes] = useState('');
@@ -115,7 +118,7 @@ export function SavingsBoxesTab({
       setTargetInput('');
       setInitialInput('');
       setMonthlyInput('');
-      setCreateRecurring(true);
+      setCreateRecurring(false);
       setTargetMonth('');
       setNotes('');
       await onRefresh();
@@ -156,7 +159,7 @@ export function SavingsBoxesTab({
         targetAmountCents,
         initialAmountCents,
         monthlyContributionCents,
-        createRecurringExpense: Boolean(monthlyContributionCents && emCreateRecurring),
+        createRecurringExpense: false,
         color: '#15803d',
         notes: `Meta baseada em ${monthsCount}x R$ ${(monthlyBaseCents / 100).toFixed(2).replace('.', ',')} por mês`,
       });
@@ -179,12 +182,16 @@ export function SavingsBoxesTab({
       return;
     }
 
+    const resolvedNotes =
+      movNotes.trim() ||
+      (movementTarget.type === 'deposit' && depositMode === 'extra' ? 'Aporte extra' : null);
+
     try {
       await recordSavingsMovement(movementTarget.box.id, {
         type: movementTarget.type,
         amountCents,
         movementDate: movDate,
-        notes: movNotes.trim() || null,
+        notes: resolvedNotes,
         createTransaction: movCreateTransaction,
       });
       setMovementTarget(null);
@@ -387,6 +394,7 @@ export function SavingsBoxesTab({
                 <button
                   type="button"
                   onClick={() => {
+                    setDepositMode('planned');
                     setMovAmountInput(
                       box.monthlySuggestedCents && box.remainingCents > 0
                         ? (Math.min(box.monthlySuggestedCents, box.remainingCents) / 100)
@@ -406,8 +414,24 @@ export function SavingsBoxesTab({
                 </button>
                 <button
                   type="button"
+                  onClick={() => {
+                    setDepositMode('extra');
+                    setMovAmountInput('');
+                    setMovDate(todayDateKey());
+                    setMovNotes('');
+                    setMovCreateTransaction(true);
+                    setMovementTarget({ box, type: 'deposit' });
+                  }}
+                  className="m-btn-secondary flex-1"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Extra
+                </button>
+                <button
+                  type="button"
                   disabled={box.currentAmountCents <= 0}
                   onClick={() => {
+                    setDepositMode('extra');
                     setMovAmountInput('');
                     setMovDate(todayDateKey());
                     setMovNotes('');
@@ -521,6 +545,10 @@ export function SavingsBoxesTab({
                     />
                     Lançar esse aporte como despesa recorrente mensal
                   </label>
+                  <p className="text-[11px] text-[var(--m-text-secondary)]">
+                    Além do fixo, dá para guardar qualquer outro valor (mais ou menos) pelo botão{' '}
+                    <strong>+ Extra</strong>.
+                  </p>
                 </div>
               );
             }
@@ -576,14 +604,73 @@ export function SavingsBoxesTab({
         onClose={() => setMovementTarget(null)}
         title={
           movementTarget?.type === 'deposit'
-            ? `Guardar em ${movementTarget.box.name}`
+            ? depositMode === 'extra'
+              ? `Aporte extra em ${movementTarget.box.name}`
+              : `Guardar em ${movementTarget.box.name}`
             : `Resgatar de ${movementTarget?.box.name ?? ''}`
         }
       >
         <form onSubmit={(e) => void handleRecordMovement(e)} className="space-y-4">
+          {movementTarget?.type === 'deposit' && (
+            <div
+              className="grid grid-cols-2 gap-1.5 rounded-[12px] p-1"
+              style={{ backgroundColor: 'var(--m-surface-card-hover)' }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setDepositMode('planned');
+                  if (movementTarget.box.monthlySuggestedCents && movementTarget.box.remainingCents > 0) {
+                    setMovAmountInput(
+                      (
+                        Math.min(
+                          movementTarget.box.monthlySuggestedCents,
+                          movementTarget.box.remainingCents,
+                        ) / 100
+                      )
+                        .toFixed(2)
+                        .replace('.', ','),
+                    );
+                  }
+                }}
+                className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+                style={{
+                  backgroundColor:
+                    depositMode === 'planned' ? 'var(--m-surface-card)' : 'transparent',
+                  color:
+                    depositMode === 'planned'
+                      ? 'var(--m-text-primary)'
+                      : 'var(--m-text-secondary)',
+                }}
+              >
+                Aporte planejado
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDepositMode('extra');
+                  setMovAmountInput('');
+                }}
+                className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+                style={{
+                  backgroundColor:
+                    depositMode === 'extra' ? 'var(--m-surface-card)' : 'transparent',
+                  color:
+                    depositMode === 'extra'
+                      ? 'var(--m-text-primary)'
+                      : 'var(--m-text-secondary)',
+                }}
+              >
+                Valor livre / extra
+              </button>
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-              Valor (R$)
+              {movementTarget?.type === 'deposit' && depositMode === 'extra'
+                ? 'Quanto sobrou para guardar agora? (R$)'
+                : 'Valor (R$)'}
             </label>
             <input
               type="text"
@@ -591,10 +678,93 @@ export function SavingsBoxesTab({
               inputMode="decimal"
               value={movAmountInput}
               onChange={(e) => setMovAmountInput(e.target.value)}
-              placeholder="250,00"
+              placeholder={depositMode === 'extra' ? 'Ex: 75,00 ou 800,00' : '250,00'}
               className="m-input tabular-nums"
             />
           </div>
+
+          {movementTarget?.type === 'deposit' && depositMode === 'extra' && (
+            <div className="flex flex-wrap gap-1.5">
+              {EXTRA_QUICK_AMOUNTS_CENTS.map((cents) => (
+                <button
+                  key={cents}
+                  type="button"
+                  onClick={() => {
+                    const current = parseBrlInputToCents(movAmountInput) ?? 0;
+                    const next = Math.max(0, current) + cents;
+                    setMovAmountInput((next / 100).toFixed(2).replace('.', ','));
+                  }}
+                  className="rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors hover:border-[var(--m-primary)] hover:text-[var(--m-primary)]"
+                  style={{
+                    borderColor: 'var(--m-border)',
+                    backgroundColor: 'var(--m-surface-card)',
+                  }}
+                >
+                  +R$ {cents / 100}
+                </button>
+              ))}
+              {movementTarget.box.remainingCents > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMovAmountInput(
+                      (movementTarget.box.remainingCents / 100).toFixed(2).replace('.', ','),
+                    )
+                  }
+                  className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                  style={{
+                    backgroundColor: 'var(--m-primary-container)',
+                    color: 'var(--m-primary)',
+                  }}
+                >
+                  Completar meta
+                </button>
+              )}
+            </div>
+          )}
+
+          {movementTarget &&
+            movementTarget.type === 'deposit' &&
+            (() => {
+              const typedCents = parseBrlInputToCents(movAmountInput) ?? 0;
+              if (typedCents <= 0) return null;
+              const nextTotal = movementTarget.box.currentAmountCents + typedCents;
+              const nextRemaining = Math.max(0, movementTarget.box.targetAmountCents - nextTotal);
+              const nextPct =
+                movementTarget.box.targetAmountCents > 0
+                  ? Math.min(
+                      100,
+                      Math.round((nextTotal / movementTarget.box.targetAmountCents) * 100),
+                    )
+                  : 0;
+              return (
+                <div
+                  className="space-y-1 rounded-xl px-3.5 py-2.5 text-xs"
+                  style={{ backgroundColor: 'var(--m-primary-container)' }}
+                >
+                  <div className="flex justify-between font-semibold text-[var(--m-primary)]">
+                    <span>
+                      Novo saldo: <MoneyValue cents={nextTotal} hidden={isPrivate} />
+                    </span>
+                    <span>
+                      {movementTarget.box.progressPercent}% → {nextPct}%
+                    </span>
+                  </div>
+                  <p className="text-[var(--m-text-secondary)]">
+                    {nextRemaining === 0 ? (
+                      <strong className="text-[var(--app-income)]">Meta atingida!</strong>
+                    ) : (
+                      <>
+                        Faltará <MoneyValue cents={nextRemaining} hidden={isPrivate} />
+                      </>
+                    )}
+                    {depositMode === 'extra'
+                      ? ' · Seu aporte mensal fixo não é alterado.'
+                      : ''}
+                  </p>
+                </div>
+              );
+            })()}
 
           <DatePickerField label="Data" value={movDate} onChange={setMovDate} />
 
@@ -606,7 +776,11 @@ export function SavingsBoxesTab({
               type="text"
               value={movNotes}
               onChange={(e) => setMovNotes(e.target.value)}
-              placeholder="Aporte do mês..."
+              placeholder={
+                depositMode === 'extra'
+                  ? 'Ex: Sobra do mês, freela, 13º...'
+                  : 'Aporte do mês...'
+              }
               className="m-input"
             />
           </div>
@@ -635,7 +809,11 @@ export function SavingsBoxesTab({
               Cancelar
             </button>
             <button type="submit" className="m-btn-primary">
-              {movementTarget?.type === 'deposit' ? 'Confirmar depósito' : 'Confirmar resgate'}
+              {movementTarget?.type === 'deposit'
+                ? depositMode === 'extra'
+                  ? 'Confirmar aporte extra'
+                  : 'Confirmar depósito'
+                : 'Confirmar resgate'}
             </button>
           </div>
         </form>
@@ -694,7 +872,7 @@ export function SavingsBoxesTab({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Aporte mensal (R$)
+                Aporte mensal (R$, opcional)
               </label>
               <input
                 type="text"
@@ -755,17 +933,10 @@ export function SavingsBoxesTab({
                     Informe o aporte mensal para calcular em quanto tempo você completa a reserva.
                   </p>
                 )}
-                {contribCents > 0 && (
-                  <label className="flex cursor-pointer items-center gap-2 pt-1 text-[var(--m-text-primary)]">
-                    <input
-                      type="checkbox"
-                      checked={emCreateRecurring}
-                      onChange={(e) => setEmCreateRecurring(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--m-primary)]"
-                    />
-                    Lançar aporte mensal como despesa recorrente no mês
-                  </label>
-                )}
+                <p className="pt-1 text-[11px] text-[var(--m-text-secondary)]">
+                  Só debita no extrato quando você clicar em <strong>Guardar</strong> ou{' '}
+                  <strong>+ Extra</strong> e confirmar um depósito real.
+                </p>
               </div>
             );
           })()}

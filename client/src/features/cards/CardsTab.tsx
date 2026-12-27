@@ -1,4 +1,12 @@
-import { CheckCircle2, CreditCard as CardIcon, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  CreditCard as CardIcon,
+  FastForward,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   createCreditCard,
@@ -12,6 +20,8 @@ import {
   createInstallmentPurchase,
   deleteInstallmentGroup,
   type InstallmentGroup,
+  type InstallmentGroupSummary,
+  type InstallmentSuggestionsResponse,
 } from '../../api/installments';
 import type { Category, CategoryType, CreditCard } from '../../api/types';
 import { CategorySelectWithCreate } from '../../components/CategorySelectWithCreate';
@@ -21,12 +31,14 @@ import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
 import { MonthPickerField } from '../../components/MonthPickerField';
 import {
+  formatCents,
   formatDateBr,
   formatMonthLabel,
   parseBrlInputToCents,
   previewInvoiceMonth,
   todayDateKey,
 } from '../../lib/format';
+import { AdvanceInstallmentModal } from './AdvanceInstallmentModal';
 
 interface CardsTabProps {
   month: string;
@@ -34,6 +46,8 @@ interface CardsTabProps {
   cards: CreditCard[];
   categories: Category[];
   installmentGroups: InstallmentGroup[];
+  installmentSummaries?: InstallmentGroupSummary[];
+  installmentSuggestions?: InstallmentSuggestionsResponse | null;
   onRefresh: () => Promise<void>;
   onCreateCategory: (payload: {
     name: string;
@@ -48,6 +62,8 @@ export function CardsTab({
   cards,
   categories,
   installmentGroups,
+  installmentSummaries = [],
+  installmentSuggestions = null,
   onRefresh,
   onCreateCategory,
 }: CardsTabProps) {
@@ -58,6 +74,10 @@ export function CardsTab({
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [editingCardId, setEditingCardId] = useState<number | null>(null);
   const [instModalOpen, setInstModalOpen] = useState(false);
+  const [advanceGroupId, setAdvanceGroupId] = useState<number | null>(null);
+  const [advanceInitialCount, setAdvanceInitialCount] = useState<number | undefined>(undefined);
+  const [advanceInitialIds, setAdvanceInitialIds] = useState<number[] | undefined>(undefined);
+  const [suggestionsExpanded, setSuggestionsExpanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [cardName, setCardName] = useState('');
@@ -69,6 +89,7 @@ export function CardsTab({
   // Form compra parcelada
   const [instDesc, setInstDesc] = useState('');
   const [instAmount, setInstAmount] = useState('');
+  const [instAmountMode, setInstAmountMode] = useState<'total' | 'installment'>('total');
   const [instCount, setInstCount] = useState('3');
   const [instPaidCount, setInstPaidCount] = useState('0');
   const [instDate, setInstDate] = useState(todayDateKey);
@@ -193,17 +214,20 @@ export function CardsTab({
   async function handleCreateInstallment(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    const totalAmountCents = parseBrlInputToCents(instAmount);
-    if (!totalAmountCents || totalAmountCents <= 0) {
-      setError('Informe um valor total válido.');
+    const rawAmountCents = parseBrlInputToCents(instAmount);
+    if (!rawAmountCents || rawAmountCents <= 0) {
+      setError('Informe um valor válido.');
       return;
     }
+    const countNum = Math.max(1, Number(instCount) || 1);
+    const totalAmountCents =
+      instAmountMode === 'installment' ? rawAmountCents * countNum : rawAmountCents;
 
     try {
       await createInstallmentPurchase({
         description: instDesc.trim(),
         totalAmountCents,
-        installmentCount: Number(instCount),
+        installmentCount: countNum,
         paidInstallmentsCount: Math.max(0, Number(instPaidCount) || 0),
         purchaseDate: instDate,
         creditCardId: instCardId ? Number(instCardId) : null,
@@ -213,6 +237,7 @@ export function CardsTab({
       setInstModalOpen(false);
       setInstDesc('');
       setInstAmount('');
+      setInstAmountMode('total');
       setInstPaidCount('0');
       setInstFirstMonth('');
       await onRefresh();
@@ -394,6 +419,88 @@ export function CardsTab({
         </div>
       )}
 
+      {installmentSuggestions && installmentSuggestions.suggestions.length > 0 && (
+        <section className="m-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setSuggestionsExpanded((prev) => !prev)}
+            className="flex w-full flex-wrap items-center justify-between gap-2 px-5 py-3.5 text-left transition-colors hover:bg-[var(--m-surface-card-hover)]"
+            aria-expanded={suggestionsExpanded}
+          >
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <FastForward className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+              <span className="font-semibold">
+                {installmentSuggestions.suggestions.length} sugestão(ões) de adiantamento
+              </span>
+              <span className="text-xs text-[var(--m-text-secondary)]">
+                · Folga segura:{' '}
+                <strong className="text-[var(--m-text-primary)]">
+                  <MoneyValue
+                    cents={installmentSuggestions.safeAvailableCents}
+                    hidden={isPrivate}
+                  />
+                </strong>
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--m-primary)]">
+              {suggestionsExpanded ? 'Ocultar' : 'Ver'}
+              <ChevronDown
+                className={`h-4 w-4 transition-transform ${suggestionsExpanded ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
+
+          {suggestionsExpanded && (
+            <ul
+              className="divide-y border-t px-5"
+              style={{ borderColor: 'var(--m-border)' }}
+            >
+              {installmentSuggestions.suggestions.map((suggestion) => (
+                <li
+                  key={suggestion.groupId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                  style={{ borderColor: 'var(--m-border)' }}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-semibold">{suggestion.description}</p>
+                      <span
+                        className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--m-primary-container)',
+                          color: 'var(--m-primary)',
+                        }}
+                      >
+                        {suggestion.closesPurchase
+                          ? 'Quita a compra'
+                          : `${suggestion.suggestedCount} parcela(s)`}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[var(--m-text-secondary)]">
+                      {suggestion.reason}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdvanceGroupId(suggestion.groupId);
+                      setAdvanceInitialCount(suggestion.suggestedCount);
+                      setAdvanceInitialIds(suggestion.transactionIds);
+                    }}
+                    className="m-btn-primary shrink-0 !min-h-[36px] !px-3 !text-xs"
+                  >
+                    <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                    Adiantar
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="m-card p-5 sm:p-6">
         <h3 className="font-brand text-base font-semibold">Compras Parceladas Cadastradas</h3>
         {installmentGroups.length === 0 ? (
@@ -404,13 +511,20 @@ export function CardsTab({
           <ul className="mt-3 divide-y" style={{ borderColor: 'var(--m-border)' }}>
             {installmentGroups.map((group) => {
               const card = group.creditCardId ? cards.find((c) => c.id === group.creditCardId) : null;
+              const summary = installmentSummaries.find((item) => item.group.id === group.id);
+              const paidCount = summary?.paidCount ?? 0;
+              const pendingCount = summary?.pendingCount ?? 0;
+              const progressPct =
+                group.installmentCount > 0
+                  ? Math.min(100, Math.round((paidCount / group.installmentCount) * 100))
+                  : 0;
               return (
                 <li
                   key={group.id}
-                  className="flex items-center justify-between gap-3 py-3 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
                   style={{ borderColor: 'var(--m-border)' }}
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium">
                       {group.description} ({group.installmentCount}x)
                     </p>
@@ -419,11 +533,60 @@ export function CardsTab({
                       {group.firstCompetenceMonth}
                       {card ? ` · ${card.name}` : ''}
                     </p>
+                    {summary && (
+                      <div className="mt-2 max-w-xs space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-[var(--m-text-secondary)]">
+                          <span>
+                            {paidCount}/{group.installmentCount} pagas
+                          </span>
+                          <span>
+                            {pendingCount > 0 ? (
+                              <>
+                                Faltam{' '}
+                                <MoneyValue
+                                  cents={summary.remainingAmountCents}
+                                  hidden={isPrivate}
+                                />
+                              </>
+                            ) : (
+                              'Quitada'
+                            )}
+                          </span>
+                        </div>
+                        <div
+                          className="h-1.5 w-full overflow-hidden rounded-full"
+                          style={{ backgroundColor: 'var(--m-border)' }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all"
+                            style={{
+                              width: `${progressPct}%`,
+                              backgroundColor: 'var(--m-primary)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="font-semibold">
                       <MoneyValue cents={group.totalAmountCents} hidden={isPrivate} />
                     </span>
+                    {pendingCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdvanceGroupId(group.id);
+                          setAdvanceInitialCount(undefined);
+                          setAdvanceInitialIds(undefined);
+                        }}
+                        className="m-btn-secondary px-3 py-1.5 text-xs"
+                        aria-label={`Adiantar parcelas de ${group.description}`}
+                      >
+                        <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                        Adiantar
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void deleteInstallmentGroup(group.id).then(onRefresh)}
@@ -657,10 +820,47 @@ export function CardsTab({
               className="m-input"
             />
           </div>
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-[12px] p-1"
+            style={{ backgroundColor: 'var(--m-surface-card-hover)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInstAmountMode('total')}
+              className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  instAmountMode === 'total' ? 'var(--m-surface-card)' : 'transparent',
+                color:
+                  instAmountMode === 'total'
+                    ? 'var(--m-text-primary)'
+                    : 'var(--m-text-secondary)',
+              }}
+            >
+              Informar valor total
+            </button>
+            <button
+              type="button"
+              onClick={() => setInstAmountMode('installment')}
+              className="min-h-[34px] rounded-[10px] text-xs font-semibold transition-colors"
+              style={{
+                backgroundColor:
+                  instAmountMode === 'installment' ? 'var(--m-surface-card)' : 'transparent',
+                color:
+                  instAmountMode === 'installment'
+                    ? 'var(--m-text-primary)'
+                    : 'var(--m-text-secondary)',
+              }}
+            >
+              Informar valor da parcela
+            </button>
+          </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-3 sm:col-span-1">
               <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
-                Valor total (R$)
+                {instAmountMode === 'installment'
+                  ? 'Valor da parcela (R$)'
+                  : 'Valor total (R$)'}
               </label>
               <input
                 type="text"
@@ -668,7 +868,7 @@ export function CardsTab({
                 inputMode="decimal"
                 value={instAmount}
                 onChange={(e) => setInstAmount(e.target.value)}
-                placeholder="1200,00"
+                placeholder={instAmountMode === 'installment' ? '1013,00' : '1200,00'}
                 className="m-input tabular-nums"
               />
             </div>
@@ -700,6 +900,25 @@ export function CardsTab({
               />
             </div>
           </div>
+          {(() => {
+            const rawCents = parseBrlInputToCents(instAmount) ?? 0;
+            const n = Math.max(1, Number(instCount) || 1);
+            if (rawCents <= 0) return null;
+            const totalCents = instAmountMode === 'installment' ? rawCents * n : rawCents;
+            return (
+              <div
+                className="rounded-xl px-3.5 py-2 text-xs font-semibold"
+                style={{
+                  backgroundColor: 'var(--m-primary-container)',
+                  color: 'var(--m-primary)',
+                }}
+              >
+                {instAmountMode === 'installment'
+                  ? `${n}x de ${formatCents(rawCents)} · Total calculado: ${formatCents(totalCents)}`
+                  : `${n}x de ~${formatCents(Math.round(totalCents / n))} · Total: ${formatCents(totalCents)}`}
+              </div>
+            );
+          })()}
           <div>
             <label className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]">
               Cartão (opcional)
@@ -748,6 +967,18 @@ export function CardsTab({
           </div>
         </form>
       </Modal>
+
+      <AdvanceInstallmentModal
+        open={advanceGroupId !== null}
+        groupId={advanceGroupId}
+        defaultMonth={month}
+        initialCount={advanceInitialCount}
+        initialTransactionIds={advanceInitialIds}
+        safeAvailableCents={installmentSuggestions?.safeAvailableCents}
+        isPrivate={isPrivate}
+        onClose={() => setAdvanceGroupId(null)}
+        onAdvanced={onRefresh}
+      />
     </div>
   );
 }
