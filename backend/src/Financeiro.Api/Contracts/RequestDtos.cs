@@ -53,6 +53,14 @@ public sealed record CreateInstallmentPurchaseRequest(
     string? FirstCompetenceMonth = null,
     string? Notes = null);
 
+public sealed record AdvanceInstallmentsRequest(
+    string? TargetMonth = null,
+    string? Strategy = null,
+    int? Count = null,
+    List<long>? TransactionIds = null,
+    bool? MarkAsPaid = null,
+    long? DiscountCents = null);
+
 public sealed record CreateRecurrenceRequest(
     string? Description = null,
     string? Type = null,
@@ -208,3 +216,34 @@ public sealed record CsvCommitRequest(
     long? DefaultCategoryId = null);
 
 public sealed record SnapshotBackupRequest(bool? Force = null);
+
+public sealed record CreateAnnualGoalRequest(
+    int? Year = null,
+    string? Title = null,
+    string? Owner = null,
+    string? Category = null,
+    string? GoalType = null,
+    double? CurrentValue = null,
+    double? TargetValue = null,
+    double? InitialValue = null,
+    string? Unit = null,
+    string? TargetDate = null,
+    string? Notes = null);
+
+public sealed record UpdateAnnualGoalRequest(
+    int? Year = null,
+    string? Title = null,
+    string? Owner = null,
+    string? Category = null,
+    double? CurrentValue = null,
+    double? TargetValue = null,
+    PatchValue<double?> InitialValue = default,
+    PatchValue<string?> Unit = default,
+    PatchValue<string?> TargetDate = default,
+    PatchValue<string?> Notes = default,
+    bool? IsCompleted = null);
+
+public sealed record RecordAnnualGoalCheckinRequest(
+    double? Value = null,
+    string? CheckinDate = null,
+    string? Notes = null);

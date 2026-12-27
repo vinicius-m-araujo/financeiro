@@ -9,6 +9,8 @@ public sealed class RecurrenceService(
     IAccountReader accountReader,
     ICreditCardReader creditCardReader) : IRecurrenceMaterializer
 {
+    private static readonly Lock MaterializationLock = new();
+
     public List<RecurringRuleRecord> List() => recurrenceRepository.List();
 
     public RecurringRuleRecord Create(
@@ -74,13 +76,16 @@ public sealed class RecurrenceService(
     public List<TransactionRecord> MaterializeMonth(string month)
     {
         Dates.AssertMonthKey(month, "month");
-        var createdTransactions = new List<TransactionRecord>();
-        foreach (var rule in recurrenceRepository.List())
+        lock (MaterializationLock)
         {
-            var transaction = MaterializeSingleRule(rule, month, "pending");
-            if (transaction is not null) createdTransactions.Add(transaction);
+            var createdTransactions = new List<TransactionRecord>();
+            foreach (var rule in recurrenceRepository.List())
+            {
+                var transaction = MaterializeSingleRule(rule, month, "pending");
+                if (transaction is not null) createdTransactions.Add(transaction);
+            }
+            return createdTransactions;
         }
-        return createdTransactions;
     }
 
     public void EnsureMonthMaterialized(string month) => MaterializeMonth(month);

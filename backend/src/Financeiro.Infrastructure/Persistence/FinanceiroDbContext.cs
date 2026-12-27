@@ -16,6 +16,9 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
     public DbSet<SavingsBoxMovementEntity> SavingsBoxMovements => Set<SavingsBoxMovementEntity>();
     public DbSet<TelegramStateEntity> TelegramState => Set<TelegramStateEntity>();
     public DbSet<TelegramProcessedMessageEntity> TelegramProcessedMessages => Set<TelegramProcessedMessageEntity>();
+    public DbSet<AnnualGoalEntity> AnnualGoals => Set<AnnualGoalEntity>();
+    public DbSet<AnnualGoalCheckinEntity> AnnualGoalCheckins => Set<AnnualGoalCheckinEntity>();
+    public DbSet<AppSettingEntity> AppSettings => Set<AppSettingEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -187,6 +190,47 @@ public sealed class FinanceiroDbContext(DbContextOptions<FinanceiroDbContext> op
             entity.Property(row => row.MessageId).HasColumnName("message_id");
             entity.Property(row => row.UpdateId).HasColumnName("update_id");
             entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<AnnualGoalEntity>(entity =>
+        {
+            entity.ToTable("annual_goals");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.Year).HasColumnName("year");
+            entity.Property(row => row.Title).HasColumnName("title");
+            entity.Property(row => row.Owner).HasColumnName("owner");
+            entity.Property(row => row.Category).HasColumnName("category");
+            entity.Property(row => row.GoalType).HasColumnName("goal_type");
+            entity.Property(row => row.CurrentValue).HasColumnName("current_value");
+            entity.Property(row => row.TargetValue).HasColumnName("target_value");
+            entity.Property(row => row.InitialValue).HasColumnName("initial_value");
+            entity.Property(row => row.Unit).HasColumnName("unit");
+            entity.Property(row => row.TargetDate).HasColumnName("target_date");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.IsCompleted).HasColumnName("is_completed");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<AnnualGoalCheckinEntity>(entity =>
+        {
+            entity.ToTable("annual_goal_checkins");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).HasColumnName("id");
+            entity.Property(row => row.GoalId).HasColumnName("goal_id");
+            entity.Property(row => row.Value).HasColumnName("value");
+            entity.Property(row => row.CheckinDate).HasColumnName("checkin_date");
+            entity.Property(row => row.Notes).HasColumnName("notes");
+            entity.Property(row => row.CreatedAt).HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<AppSettingEntity>(entity =>
+        {
+            entity.ToTable("app_settings");
+            entity.HasKey(row => row.Key);
+            entity.Property(row => row.Key).HasColumnName("key");
+            entity.Property(row => row.Value).HasColumnName("value");
+            entity.Property(row => row.UpdatedAt).HasColumnName("updated_at");
         });
     }
 

@@ -35,8 +35,12 @@ public static class DependencyInjection
         services.AddScoped<IRecurrenceRuleUpdater>(provider => provider.GetRequiredService<IRecurrenceRepository>());
         services.AddScoped<IPurchasePlanRepository, SqlitePurchasePlanRepository>();
         services.AddScoped<ISavingsBoxRepository, SqliteSavingsBoxRepository>();
+        services.AddScoped<IAnnualGoalRepository, SqliteAnnualGoalRepository>();
         services.AddScoped<IOverviewMetricsReader, SqliteOverviewMetricsReader>();
         services.AddScoped<ITelegramStateRepository, SqliteTelegramStateRepository>();
+        services.AddScoped<IAppSettingsRepository, SqliteAppSettingsRepository>();
+        services.AddScoped<IAppSettingsReader>(provider => provider.GetRequiredService<IAppSettingsRepository>());
+        services.AddSingleton<ITelegramSettingsProbe, HttpTelegramSettingsProbe>();
 
         return services;
     }
@@ -57,6 +61,8 @@ public static class DependencyInjection
         services.AddScoped<TransactionService>();
         services.AddScoped<OverviewService>();
         services.AddScoped<SavingsBoxService>();
+        services.AddScoped<AnnualGoalService>();
+        services.AddScoped<AppSettingsService>();
         services.AddScoped<ImportExportService>();
 
         return services;

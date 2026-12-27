@@ -15,6 +15,8 @@ public static class EndpointRouteExtensions
         api.MapProjectionEndpoints();
         api.MapPurchasePlanEndpoints();
         api.MapSavingsBoxEndpoints();
+        api.MapAnnualGoalEndpoints();
+        api.MapSettingsEndpoints();
         api.MapTransactionEndpoints();
         api.MapImportExportEndpoints();
     }

@@ -145,3 +145,38 @@ public sealed class TelegramProcessedMessageEntity
     public long UpdateId { get; set; }
     public string CreatedAt { get; set; } = "";
 }
+
+public sealed class AnnualGoalEntity
+{
+    public long Id { get; set; }
+    public int Year { get; set; }
+    public string Title { get; set; } = "";
+    public string Owner { get; set; } = "couple";
+    public string Category { get; set; } = "personal";
+    public string GoalType { get; set; } = "numeric";
+    public double CurrentValue { get; set; }
+    public double TargetValue { get; set; } = 1;
+    public double? InitialValue { get; set; }
+    public string? Unit { get; set; }
+    public string? TargetDate { get; set; }
+    public string? Notes { get; set; }
+    public int IsCompleted { get; set; }
+    public string CreatedAt { get; set; } = "";
+}
+
+public sealed class AnnualGoalCheckinEntity
+{
+    public long Id { get; set; }
+    public long GoalId { get; set; }
+    public double Value { get; set; }
+    public string CheckinDate { get; set; } = "";
+    public string? Notes { get; set; }
+    public string CreatedAt { get; set; } = "";
+}
+
+public sealed class AppSettingEntity
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+    public string UpdatedAt { get; set; } = "";
+}

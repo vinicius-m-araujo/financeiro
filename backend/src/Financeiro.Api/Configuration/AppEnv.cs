@@ -2,6 +2,7 @@ namespace Financeiro.Api;
 
 public sealed record AppEnv(
     int Port,
+    string BindHost,
     string DatabasePath,
     string ClientDistPath,
     bool AutoBackupOnShutdown,
@@ -14,17 +15,23 @@ public sealed record AppEnv(
     string TelegramInboxUrl,
     string TelegramInboxSecret)
 {
-    public static AppEnv Load()
+    public static AppEnv Load(string[]? args = null)
     {
         TryLoadDotEnv();
 
-        var defaultDatabasePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "..", "data", "financeiro.db"));
-        if (!File.Exists(defaultDatabasePath))
-            defaultDatabasePath = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "data", "financeiro.db"));
+        var isContainer = string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+        var enableLan = args?.Any(arg => string.Equals(arg, "--lan", StringComparison.OrdinalIgnoreCase)) == true;
+        var baseDir = AppContext.BaseDirectory;
+        var currentDir = Directory.GetCurrentDirectory();
 
+        var defaultDatabasePath = ResolveDefaultDatabasePath(baseDir, currentDir);
         var databasePath = Path.GetFullPath(EnvOrDefault("DATABASE_PATH", defaultDatabasePath));
         var backupDirectory = Path.GetFullPath(EnvOrDefault("BACKUP_DIR", Path.Combine(Path.GetDirectoryName(databasePath)!, "backups")));
-        var clientDistPath = Path.GetFullPath(EnvOrDefault("CLIENT_DIST_PATH", Path.Combine(Directory.GetCurrentDirectory(), "wwwroot")));
+
+        var defaultClientDistPath = Path.Combine(baseDir, "wwwroot");
+        if (!Directory.Exists(defaultClientDistPath))
+            defaultClientDistPath = Path.Combine(currentDir, "wwwroot");
+        var clientDistPath = Path.GetFullPath(EnvOrDefault("CLIENT_DIST_PATH", defaultClientDistPath));
 
         var allowedChatIds = (Environment.GetEnvironmentVariable("TELEGRAM_ALLOWED_CHAT_IDS") ?? "")
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -35,8 +42,12 @@ public sealed record AppEnv(
         var snapshotCooldownMs = long.TryParse(Environment.GetEnvironmentVariable("BACKUP_SNAPSHOT_COOLDOWN_MS"), out var parsedCooldown) ? Math.Max(0, parsedCooldown) : 60_000;
         var port = int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var parsedPort) ? parsedPort : 3000;
 
+        var defaultBindHost = isContainer || enableLan ? "0.0.0.0" : "127.0.0.1";
+        var bindHost = EnvOrDefault("BIND_HOST", defaultBindHost).Trim();
+
         return new AppEnv(
             port,
+            bindHost,
             databasePath,
             clientDistPath,
             (Environment.GetEnvironmentVariable("AUTO_BACKUP_ON_SHUTDOWN") ?? "true") != "false",
@@ -50,6 +61,18 @@ public sealed record AppEnv(
             (Environment.GetEnvironmentVariable("TELEGRAM_INBOX_SECRET") ?? "").Trim());
     }
 
+    private static string ResolveDefaultDatabasePath(string baseDir, string currentDir)
+    {
+        var devParentCandidate = Path.GetFullPath(Path.Combine(currentDir, "..", "..", "data", "financeiro.db"));
+        if (File.Exists(devParentCandidate)) return devParentCandidate;
+
+        var cwdCandidate = Path.GetFullPath(Path.Combine(currentDir, "data", "financeiro.db"));
+        if (File.Exists(cwdCandidate)) return cwdCandidate;
+
+        // Modo portátil (ex.: Financeiro.exe): sempre cria data/ ao lado do executável.
+        return Path.GetFullPath(Path.Combine(baseDir, "data", "financeiro.db"));
+    }
+
     private static string EnvOrDefault(string key, string fallback)
     {
         var value = Environment.GetEnvironmentVariable(key);
@@ -58,26 +81,30 @@ public sealed record AppEnv(
 
     private static void TryLoadDotEnv()
     {
-        var directory = new DirectoryInfo(Directory.GetCurrentDirectory());
-        for (var level = 0; level < 5 && directory is not null; level++)
+        var startDirs = new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory };
+        foreach (var startDir in startDirs)
         {
-            var candidatePath = Path.Combine(directory.FullName, ".env");
-            if (File.Exists(candidatePath))
+            var directory = new DirectoryInfo(startDir);
+            for (var level = 0; level < 5 && directory is not null; level++)
             {
-                foreach (var rawLine in File.ReadAllLines(candidatePath))
+                var candidatePath = Path.Combine(directory.FullName, ".env");
+                if (File.Exists(candidatePath))
                 {
-                    var line = rawLine.Trim();
-                    if (line.Length == 0 || line.StartsWith('#')) continue;
-                    var separatorIndex = line.IndexOf('=');
-                    if (separatorIndex <= 0) continue;
-                    var key = line[..separatorIndex].Trim();
-                    var value = line[(separatorIndex + 1)..].Trim().Trim('"', '\'');
-                    if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
-                        Environment.SetEnvironmentVariable(key, value);
+                    foreach (var rawLine in File.ReadAllLines(candidatePath))
+                    {
+                        var line = rawLine.Trim();
+                        if (line.Length == 0 || line.StartsWith('#')) continue;
+                        var separatorIndex = line.IndexOf('=');
+                        if (separatorIndex <= 0) continue;
+                        var key = line[..separatorIndex].Trim();
+                        var value = line[(separatorIndex + 1)..].Trim().Trim('"', '\'');
+                        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+                            Environment.SetEnvironmentVariable(key, value);
+                    }
+                    return;
                 }
-                return;
+                directory = directory.Parent;
             }
-            directory = directory.Parent;
         }
     }
 }
