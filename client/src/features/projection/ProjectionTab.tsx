@@ -1,5 +1,5 @@
-import { CalendarRange, Pause, Play, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { CalendarRange, Pause, Play, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { fetchProjection, type MonthlyProjectionPoint } from '../../api/projection';
 import {
   createRecurrence,
@@ -22,6 +22,10 @@ import { Modal } from '../../components/Modal';
 import { MoneyValue } from '../../components/MoneyValue';
 import { MonthPickerField } from '../../components/MonthPickerField';
 import { formatShortMonthLabel, parseBrlInputToCents } from '../../lib/format';
+import {
+  applyProjectionSimulation,
+  type IncomeSimulationMode,
+} from '../../lib/projection-simulator';
 
 interface ProjectionTabProps {
   month: string;
@@ -50,6 +54,10 @@ export function ProjectionTab({
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [simIncomeInput, setSimIncomeInput] = useState('');
+  const [simMode, setSimMode] = useState<IncomeSimulationMode>('floor');
+  const [simExtraExpenseInput, setSimExtraExpenseInput] = useState('');
 
   const [desc, setDesc] = useState('');
   const [type, setType] = useState<TransactionType>('expense');
@@ -123,9 +131,24 @@ export function ProjectionTab({
     }
   }
 
+  const simulation = useMemo(() => {
+    const parsedIncome = simIncomeInput.trim() ? parseBrlInputToCents(simIncomeInput) : null;
+    const parsedExtra = simExtraExpenseInput.trim()
+      ? (parseBrlInputToCents(simExtraExpenseInput) ?? 0)
+      : 0;
+    return applyProjectionSimulation(points, {
+      simulatedIncomeCents: parsedIncome,
+      mode: simMode,
+      extraVariableExpenseCents: parsedExtra,
+    });
+  }, [points, simIncomeInput, simMode, simExtraExpenseInput]);
+
+  const displayedPoints = simulation.points;
+  const { summary } = simulation;
+
   const maxBarValue = Math.max(
     1,
-    ...points.flatMap((p) => [p.totalIncomeCents, p.totalExpenseCents]),
+    ...displayedPoints.flatMap((p) => [p.totalIncomeCents, p.totalExpenseCents]),
   );
 
   return (
@@ -188,6 +211,159 @@ export function ProjectionTab({
         </div>
       </header>
 
+      {/* Simulador "E se?" em memória (não altera o banco) */}
+      <section
+        className="m-card p-5 sm:p-6"
+        style={
+          simulation.isActive
+            ? {
+                borderColor: 'var(--m-primary)',
+                boxShadow: '0 0 0 1px var(--m-primary-container)',
+              }
+            : undefined
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-[var(--m-primary)]" aria-hidden="true" />
+            <h2 className="font-brand text-base font-semibold">Simulador &ldquo;E se?&rdquo;</h2>
+            {simulation.isActive && (
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                style={{
+                  backgroundColor: 'var(--m-primary-container)',
+                  color: 'var(--m-primary)',
+                }}
+              >
+                Simulação ativa
+              </span>
+            )}
+          </div>
+          {simulation.isActive && (
+            <button
+              type="button"
+              onClick={() => {
+                setSimIncomeInput('');
+                setSimExtraExpenseInput('');
+              }}
+              className="m-btn-secondary !min-h-[34px] !px-3 !text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar simulação
+            </button>
+          )}
+        </div>
+        <p className="mt-1 text-xs text-[var(--m-text-secondary)]">
+          Teste cenários de renda e gastos variáveis em memória — nenhuma recorrência real é alterada.
+        </p>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div>
+            <label
+              htmlFor="sim-income-input"
+              className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]"
+            >
+              Renda mensal simulada (R$)
+            </label>
+            <input
+              id="sim-income-input"
+              type="text"
+              inputMode="decimal"
+              value={simIncomeInput}
+              onChange={(e) => setSimIncomeInput(e.target.value)}
+              placeholder="Ex: 6550,00"
+              className="m-input tabular-nums"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="sim-mode-select"
+              className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]"
+            >
+              Modo da renda
+            </label>
+            <select
+              id="sim-mode-select"
+              value={simMode}
+              onChange={(e) => setSimMode(e.target.value as IncomeSimulationMode)}
+              className="m-input"
+            >
+              <option value="floor">Piso mínimo (eleva meses menores)</option>
+              <option value="fixed">Fixar em todos os meses</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="sim-extra-expense-input"
+              className="mb-1 block text-xs font-medium text-[var(--m-text-secondary)]"
+            >
+              Gasto variável extra/mês (R$)
+            </label>
+            <input
+              id="sim-extra-expense-input"
+              type="text"
+              inputMode="decimal"
+              value={simExtraExpenseInput}
+              onChange={(e) => setSimExtraExpenseInput(e.target.value)}
+              placeholder="Ex: 1200,00"
+              className="m-input tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4" style={{ borderColor: 'var(--m-border)' }}>
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--m-text-secondary)]">
+              Renda ({horizon}m)
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-[var(--app-income)]">
+              <MoneyValue cents={summary.totalIncomeCents} hidden={isPrivate} />
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--m-text-secondary)]">
+              Despesa ({horizon}m)
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-[var(--app-expense)]">
+              <MoneyValue cents={summary.totalExpenseCents} hidden={isPrivate} />
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--m-text-secondary)]">
+              Sobra projetada ({horizon}m)
+            </p>
+            <p
+              className={`mt-0.5 text-sm font-semibold ${
+                summary.totalBalanceWithPlansCents < 0 ? 'text-[var(--app-expense)]' : ''
+              }`}
+            >
+              <MoneyValue cents={summary.totalBalanceWithPlansCents} signed hidden={isPrivate} />
+            </p>
+            <p className="text-[11px] text-[var(--m-text-secondary)]">
+              Média: <MoneyValue cents={summary.averageMonthlyBalanceCents} signed hidden={isPrivate} />/mês
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--m-text-secondary)]">
+              Diferença vs. atual
+            </p>
+            <p
+              className={`mt-0.5 text-sm font-semibold ${
+                summary.deltaBalanceWithPlansCents > 0
+                  ? 'text-[var(--app-income)]'
+                  : summary.deltaBalanceWithPlansCents < 0
+                    ? 'text-[var(--app-expense)]'
+                    : 'text-[var(--m-text-secondary)]'
+              }`}
+            >
+              <MoneyValue cents={summary.deltaBalanceWithPlansCents} signed hidden={isPrivate} />
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Gráfico comparativo leve em HTML + Tailwind CSS (zero SVG pesado) */}
       <section className="m-card p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -218,7 +394,7 @@ export function ProjectionTab({
         </div>
 
         <div className="space-y-4">
-          {points.map((point) => {
+          {displayedPoints.map((point) => {
             const incomePct = Math.round((point.totalIncomeCents / maxBarValue) * 100);
             const realExpense =
               point.baseExpenseCents + point.installmentsExpenseCents + point.recurringExpenseCents;
@@ -316,7 +492,7 @@ export function ProjectionTab({
             </tr>
           </thead>
           <tbody className="divide-y" style={{ borderColor: 'var(--m-border)' }}>
-            {points.map((point) => (
+            {displayedPoints.map((point) => (
               <tr key={point.month} style={{ borderColor: 'var(--m-border)' }}>
                 <td className="px-4 py-3 font-semibold capitalize">
                   {formatShortMonthLabel(point.month)}
@@ -354,6 +530,55 @@ export function ProjectionTab({
               </tr>
             ))}
           </tbody>
+          <tfoot
+            className="border-t font-semibold"
+            style={{
+              borderColor: 'var(--m-border)',
+              backgroundColor: 'var(--m-surface-card-hover)',
+            }}
+          >
+            <tr>
+              <td className="px-4 py-3">Total ({horizon}m)</td>
+              <td className="px-4 py-3 text-[var(--app-income)]">
+                <MoneyValue
+                  cents={summary.totalIncomeCents}
+                  signed
+                  forcePositiveSign
+                  hidden={isPrivate}
+                />
+              </td>
+              <td className="px-4 py-3">
+                <MoneyValue
+                  cents={summary.totalBaseAndRecurringExpenseCents}
+                  hidden={isPrivate}
+                />
+              </td>
+              <td className="px-4 py-3">
+                <MoneyValue cents={summary.totalInstallmentsExpenseCents} hidden={isPrivate} />
+              </td>
+              <td className="px-4 py-3 text-[var(--app-pending)]">
+                <MoneyValue cents={summary.totalSimulatedPlansExpenseCents} hidden={isPrivate} />
+              </td>
+              <td className="px-4 py-3">
+                <MoneyValue
+                  cents={summary.totalBalanceWithoutPlansCents}
+                  signed
+                  hidden={isPrivate}
+                />
+              </td>
+              <td
+                className={`px-4 py-3 ${
+                  summary.totalBalanceWithPlansCents < 0 ? 'text-[var(--app-expense)]' : ''
+                }`}
+              >
+                <MoneyValue
+                  cents={summary.totalBalanceWithPlansCents}
+                  signed
+                  hidden={isPrivate}
+                />
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </section>
 
