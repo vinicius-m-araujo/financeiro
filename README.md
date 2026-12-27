@@ -32,6 +32,20 @@ backend/
 - **Importação/Exportação CSV** e backups automáticos/manuais do SQLite em `./data/backups/`
 - **Bot do Telegram opcional** (long polling local ou fila via Google Apps Script) para lançamentos rápidos
 
+## Como Instalar no Windows (Sem Programar)
+
+1. Baixe `Financeiro-win-x64-*.zip` na aba **Releases** do GitHub.
+2. Extraia a pasta em qualquer lugar (ex.: `Documentos\Financeiro`).
+3. Dê duplo clique em **`Financeiro.exe`** (se aparecer o aviso azul do SmartScreen, clique em *Mais informações → Executar assim mesmo*).
+4. O navegador abrirá automaticamente em `http://localhost:3000`. Mesmo ao fechar o navegador, o app continua rodando na bandeja do Windows (ícone verde **`F`** perto do relógio) com opções para abrir, fazer backup, abrir a pasta de dados, iniciar com o Windows e sair.
+5. **Não precisa editar `.env`:** o Bot do Telegram opcional pode ser configurado direto em **Categorias & dados → Bot do Telegram** (incluindo detecção automática do Chat ID).
+
+Para gerar o pacote portátil localmente no Windows:
+
+```powershell
+./scripts/build-release.ps1 -Version 0.3.0
+```
+
 ## Rodar com Docker (Produção local)
 
 ```bash
