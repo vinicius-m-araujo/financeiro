@@ -4,10 +4,14 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Adicionado
+- **Aba dedicada `Configurações`**: centraliza Privacidade, Aparência, Backup rápido, Plano anual (Casal/Individual e nomes editáveis), Bot do Telegram e Backup & CSV, deixando a sidebar mais limpa e `Categorias & contas` focada apenas em categorias e contas.
+- **Máscara monetária BRL em tempo real no modal Novo lançamento**: formatação automática com `.` de milhar e `,` de centavos, prefixo `R$` alinhado e `tabular-nums`.
 - **Executável portátil Windows + System Tray (`Financeiro.Tray`)**: aplicativo `single-file` autossuficiente (sem Docker, Node ou .NET), sem janela de console, com abertura automática do navegador, bind padrão em `127.0.0.1` (`--lan` opcional), ícone na bandeja (*Abrir*, *Fazer backup*, *Abrir pasta de dados*, *Iniciar com o Windows*, *Sair*), script `scripts/build-release.ps1` e workflow `.github/workflows/release.yml`.
 - **Configuração pela própria UI (`app_settings` no SQLite)**:
-  - **Bot do Telegram** em **Categorias & dados** com link para `@BotFather`, mascaramento de token, teste de conexão (`getMe`), detecção de Chat ID em 1 clique (`getUpdates`) e recarga automática sem reiniciar (mantendo precedência de `.env`/variáveis de ambiente).
+  - **Bot do Telegram** em **Configurações → Telegram** com link para `@BotFather`, mascaramento de token, teste de conexão (`getMe`), detecção de Chat ID em 1 clique (`getUpdates`) e recarga automática sem reiniciar (mantendo precedência de `.env`/variáveis de ambiente).
   - **Plano anual personalizável**: modo **Casal** ou **Individual** e nomes editáveis (padrão `Casal` / `Pessoa 1` / `Pessoa 2`).
 - **Simulador "E se?" na aba Projeção**: simulação em memória de renda mensal (modos *Piso mínimo* e *Fixar em todos os meses*) e gasto variável extra por mês, com resumo comparativo do período (total, média mensal e diferença vs. atual) e linha de `Total` na tabela — sem alterar o banco de dados.
 - **Aba "Plano anual" (metas do casal para 2027+)**: nova seção independente do extrato financeiro (`annual_goals` e `annual_goal_checkins`) com seletor de ano, filtro por responsável (`Casal | Vinícius | Luiza`), metas numéricas com barra de progresso e histórico de check-ins (ex.: *Emagrecer 12 kg*), metas checklist e ideias rápidas de 1 clique.
